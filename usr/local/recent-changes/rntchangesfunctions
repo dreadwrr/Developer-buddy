@@ -1830,7 +1830,7 @@ if [ "$checkSUM" == "true" ]; then
     adtcmd="$check_sum $ent $mtyp $fs $sl $wnr $grp $pmn"
 
 elif [ -z "$deltadiff" ]; then
-    log_lineout $debug_log $debug_file "checksum is false skipping $1"
+    log_lineout $debug_log $debug_file "checkSUM is false skipping $1"
     return 2
 fi
 
@@ -1895,7 +1895,7 @@ if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
         fi
     fi
 else
-    [[ -z "$mt" ]] && { crt=$(date +"$fmt") ; mt=$crt; }
+    [[ -z "$mt" ]] && mt=$(date +"$fmt")
     printf "%s %s %s %s\n" "Nosuchfile" "$mt" "$mt" "$y" >> $3
 fi
 }
@@ -1938,13 +1938,13 @@ if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
 
                 [[ -z "$adtcmd" ]] && adt_flds=$cam || adt_flds="$adtcmd $cam"
                 output="$mt \"$y\" $ct $i $ats $adt_flds $lmt $nlinks $mtime_us $hashed"
-                [[ "$check_sum" != "None" ]] && upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6"
+                [[ "$check_sum" != "None" ]] && (( fs > CSZE )) && upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6"
                 printf '%s\n' "$output" >> $2
             fi
         fi
     fi
 else
-    [[ -z "$mt" ]] && { crt=$(date +"$fmt") ; mt=$crt; }
+    [[ -z "$mt" ]] && mt=$(date +"$fmt")
     printf "%s %s %s %s\n" "Nosuchfile" "$mt" "$mt" "$y" >> $3
 fi
 
