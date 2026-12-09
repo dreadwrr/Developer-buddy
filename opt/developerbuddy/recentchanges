@@ -41,16 +41,16 @@ get_colors
 localfiles "$SCRIPT_PATH" ; [[ "${BASH_SOURCE[0]}" != "$0" ]] && return 0
 # If not wanting xed or featherpad to open set dspEDITOR to false
 
-backend="database" # default normal    bash 2 gpg and queries text based stable tested
-                                            # database   binary database faster queries 1 gpg and python (easier ha)
+backend="database"	# default      normal bash 2 gpg and queries text based stable tested
+								# database   binary database faster queries 1 gpg and python (easier ha)
 
 email="john.doe@email.com" # default for asymmetrical gpg auth for STATPST. asks for paraphrase and caches for 15 minutes leave default
 
-logSIZE=50 # default 50mb for persistent storage pst
+logSIZE=450 # default 50mb for persistent storage pst
 
 logCT=300 # Max searches to store in pst storage before removing one
 
-logPRF="del" # del delete and stop    what to do on max logSIZE
+logPRF="del"	 # del delete and stop    what to do on max logSIZE
                      # stop leave in place
                      # rfh refresh clear and log again
 
@@ -58,16 +58,15 @@ logPRF="del" # del delete and stop    what to do on max logSIZE
 compLVL=200  # default 200mb to disable compression on gpg size
 
 tmpSRHS=7 # Default 7 store most recent searches in /tmp try 30 and then run recentchanges query with STATPST false
-                                # for hybrid analysis in diff file
-                                 # also queries ie recentchanges query stats
+                                # for hybrid analysis in diff file also queries stats
 
 #Search
 # for porteus /mnt/live/memory/changes can be used to shift the search target with paths being saved as /
 drive="/"            # / system root.
-                                    # /mnt/live/memory/changes
+                          # /mnt/live/memory/changes
 
 mMODE="mc"        # default     regular search
-                                        # mc      turbo mode run the search in parallel or multiple cores.
+                              # mc      turbo mode run the search in parallel or multiple cores.
 
 
 export ANALYTICS="false" # store recent searches in /tmp       default false
@@ -84,10 +83,10 @@ export STATPST="true" # persistent storage searches encrypted in /usr/local/rece
                                     # if you prefer security turn ANALYTICS false and use this
 
 xRC="false"    # false - default. run inotifywait to look for new files in /changes.
-                                    # if automation fails it doesnt effect the results as the purpose to to make file_creation_log and cache files over 1MB for ctimecache.gpg
-                                    # With this setting If true can reduce process overhead as larger created files or downloads the results are already there
+                       # if automation fails it doesnt effect the results as the purpose to to make file_creation_log and cache files over 1MB for ctimecache.gpg
+                       # With this setting If true can reduce process overhead as larger created files or downloads the results are already there
 _time=3600   # default xRC searches for 1 hour before closing. default is to clear file_creation_log
-min_span=3600  # set above _time to increase capacity. 0 would leave the log untouched
+min_span=3600   # set above _time to increase capacity. 0 would leave the log untouched
 
 archivesrh=5                    # How many old searches to save that can then be grabbed by recentchanges search and recentchanges for comparisons in diff file
 #Analytics
@@ -99,7 +98,7 @@ export ANALYTICSECT="true" # provides more feedback
 FEEDBACK="true"  # include find output in terminal as well ie scrolling terminal look
 
 #Display
-dspEDITOR="gedit" # false.  default dont display text editor. launch text editor? look in path then /usr/bin or check if gnome
+dspEDITOR="gedit"           # false.  default dont display text editor. launch text editor? look in path then /usr/bin or check if gnome
                                         # featherpad
                                         # xed
                                         # gedit
@@ -140,7 +139,7 @@ proteusSHIELD="false"    # take initial hash of base modules 001-core.. ect data
 cmode="gzip"                   # gzip        default uses  compression level balanced for SRC tag
                                            # xz        best compression
                                            # zstd     faster bootup
-                                           # lzo      faster bootup
+                                           # lzo       faster bootup
 
 
 xzmname="Application$$" # What to name .xzm when using SRC and create the .xzm automatically without selecting or entering a name. mutually depedent on autooutput
@@ -151,17 +150,16 @@ export MODULENAME="rntfiles"    # prefix for search result file
 
 
 # END CHANGEABLE
-
-[[ "$mMODE" != "default" ]] && [[ "$mMODE" != "mc" ]] && echo incorrect mMODE && exit
-[[ "$STATPST" = "true" ]] && [[ "$ANALYTICS" = "true" ]] && { echo With STATPST cant run with ANALYTICS. for security reasons as its stored in gpg. ; } && exit
-[[ "$STATPST" = "false" ]] && [[ "$ANALYTICS" = "false" ]] && { echo STATPST or ANALYTICS not set select in recentchanges ; exit ; }
-[[ "$STATPST" = "false" ]] && [[ "$backend" = "database" ]] && echo cant run database with ANALYTICS. && exit
+[[ "$mMODE" != "default" && "$mMODE" != "mc" ]] && echo incorrect mMODE && exit
+[[ "$STATPST" = "true" && "$ANALYTICS" = "true" ]] && echo With STATPST cant run with ANALYTICS. for security reasons as its stored in gpg. && exit
+[[ "$STATPST" = "false" && "$ANALYTICS" = "false" ]] && echo STATPST or ANALYTICS not set select in recentchanges && exit
+[[ "$STATPST" = "false" && "$backend" = "database" ]] && echo cant run database with ANALYTICS. && exit
 if [ "$1" = "-v" ]; then get_vrn $1 ; elif [ "$1" = "--help" ] || [ "$1" = "-h" ] || [ "$1" = "help" ] || [ "$1" = "-help" ]; then get_vrn $1; fi  # If inquery tag no need to call root. pass to other function and exit.
 
 
 if (( EUID != 0 )); then
     USR="$(id -un)"
-    echo "Please enter your root password below"
+    sudo -n -v || echo "Please enter your root password below"
     # sudo -k  # clears credentials for regular sudo commands
     # sudo env -i DISPLAY="$DISPLAY" bash -c '"$0" "$@"' "$0" "$1" "$2" "$3" "$USR" "$PWD"  # too little env
     # exec sudo --preserve-env=XDG_SESSION_TYPE,XDG_RUNTIME_DIR,WAYLAND_DISPLAY,DISPLAY LAUNCHED_NON_ROOT="$USR" /opt/developerbuddy/recentchanges "$1" "$2" "$3" "$USR" "$PWD"  # works too much environment?
@@ -185,13 +183,14 @@ get_hashmethod "$0"
 
 argone=${1:-noarguser}
 argtwo=${2:-noarguser}
-if [[ $1 == inv ]]; then
+ argf="bnk"  #Default
+if [[ "$1" = "inv" ]]; then
     argf="filtered"
     argone="noarguser"
-elif [[ $2 == inv ]]; then
+elif [[ "$2" = "inv" ]]; then
     argf="filtered"
     argtwo="noarguser"
-elif [[ $3 == inv ]]; then
+elif [[ "$3" = "inv" ]]; then
     argf="filtered"
 fi
 DEFAULT_USER=""
@@ -204,8 +203,8 @@ checkxdg "$XDG_RUNTIME_DIR" $USR
 # export XAUTHORITY=/home/$USR/.Xauthority
 
 if [ "$3" == "SRC" ]; then echo "Incorrect usage please use recentchanges SRC s , s SRC or SRC" && exit 1; fi
-if [ -z "$argf" ]; then argf="bnk"; fi #Default
-#echo xdg_session_type $XDG_SESSION_TYPE ; exit 0
+# if [ -z "$argf" ]; then argf="bnk" ; fi
+#echo xdg_session_type $XDG_SESSION_TYPE
 #echo wayland $WAYLAND_DISPLAY
 #echo display $DISPLAY
 # export DISPLAY=:0  # orig for tkl and root xed featherpad
@@ -249,7 +248,7 @@ RSYNCEXCL=$tmp/list_filesexclude.txt							;	tout=$atmp/toutput.tmp
 TMPOPT=$tmp/tmp_holding											;	toutnul=$atmp/toutputnul.tmp
 REJECTLOG=$tmp/list_rejectsrc.txt									;	xopt=/mnt/live/tmp # spare tmp dir
 FOLDERLOG=$tmp/save.totalfolders.tmp						;	log_file=/tmp/file_creation_log.txt
-SORTCOMPLETE=$tmp/list_complete_sorted.txt				;	LCLMODULENAME=${chxzm:1:8}
+SORTCOMPLETE=$tmp/list_complete_sorted.txt				;	LCLMODULENAME=$MODULENAME # keep reference # ${chxzm:1:8} orig
 RECENTNUL=$tmp/list_recentchanges_filterednul.txt		;	USRDIR=/home/$USR/Downloads
 SVFOLDERS=$tmp/save.rncfoldersmanifest.tmp				;	SVFILES=$tmp/save.rncfilesmanifest.tmp
 cdir=/tmp/dbctimecache/												;	cerr=/tmp/cerr  # priority
@@ -296,6 +295,7 @@ search="false"
 filtered="false"
 flsrh="false"
 
+ch=/mnt/live/memory/changes
 [[ ! -d $ch ]] && drive="/" || if ! grep -Eiq "Artix|Porteus" /etc/os-release; then [[ "$drive" != "/" ]] && { drive="/" ; echo "not porteus defaulting to $drive" ; } ; else isporteus="true" ; [[ "$drive" != "/" ]] && drive=$ch && TAIL+=(! -name '.wh.*') ; fi
 
 
@@ -316,7 +316,7 @@ if [ "$1" == "search" ]; then
     search="true"
     THETIME="$argtwo"
 
-else    
+else
     THETIME="$argone"
     start=$(date +%s.%N)
     [ "$THETIME" == "SRC" ] &&{ SRCDIR=$THETIME; THETIME="$argtwo"; }  # shift
@@ -338,17 +338,16 @@ if [ "$THETIME" != "noarguser" ]; then
     if [ "$THETIME" -ge 0 ] 2>/dev/null; then
         argone=$THETIME
         search_time=$argone
-        search_string="files $2 seconds old or newer"
+        search_string="files $argone seconds old or newer"
         tmn=$( convertn $argone $p)
     else
         argone=".txt"
         test -d "$passdir" || { echo "Invalid argument $passdir . PWD required."; exit 1; }
         cd "$passdir"  || exit
         filename="$argtwo"
-        test -f "$filename" || { test -d "$filename" || echo no such directory file or integer; exit 1; }
+        test -f "$filename" || test -d "$filename" || { echo no such directory file or integer; exit 1; }
         parseflnm="${argtwo##*/}"
         if [ "$parseflnm" == "" ]; then parseflnm="$(echo "$argtwo" | sed -e 's/\/$//' -e 's@.*/@@')" ; fi
-        # cyan "searching for files newer than $filename "
 
         if [ "$filtered" == "true" ]; then
             filtered="false"
@@ -384,9 +383,8 @@ findfiles
 
 if [ -s $SORTCOMPLETE ]; then
 
-    sort -u -o $SORTCOMPLETE $SORTCOMPLETE ; SRTTIME=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}') ; PRD=$SRTTIME
-
     inclusions $SORTCOMPLETE
+    sort -u -o $SORTCOMPLETE $SORTCOMPLETE ; SRTTIME=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}')  # PRD=$SRTTIME
 
     if [ "$flsrh" != "true" ]; then
         s=$(date -d "$SRTTIME" "+%s")  # s=${start%%.*} # this would work too. this step is to filter out files created in the future such as cache files ie tomorrow
@@ -395,7 +393,7 @@ if [ -s $SORTCOMPLETE ]; then
         awk -v tme="$PRD" '{ ts = $1 " " $2; if (ts <= tme) print }' $SORTCOMPLETE > $tout ; mv $tout $SORTCOMPLETE
     fi
 
-    sort -u -o $SORTCOMPLETE $SORTCOMPLETE
+    # sort -u -o $SORTCOMPLETE $SORTCOMPLETE # possible sort? if getting file not sorted
 
     process_sort $SORTCOMPLETE $TMPOPT
 
@@ -414,10 +412,10 @@ if [ -s $SORTCOMPLETE ]; then
     fi
 
     cd /tmp || exit
-    MODULENAME=${chxzm:0:9}
+    MODULENAME=${chxzm%%.xzm*}  # same as MODULENAME originally but with / prepended for path building # MODULENAME=${chxzm:0:9} orig
     moduledir=$MODULENAME"_"$FLBRAND
     chxzmnm=$MODULENAME"manifest.txt"
-    FLTOUT="/tmp"$MODULENAME"ItemsFilteredout"
+    # FLTOUT="/tmp"$MODULENAME"ItemsFilteredout"
     fileout="$XDG_RUNTIME_DIR"/file_output
     if [ "$flsrh" == "true" ]; then
         flnm="xNewerThan_$parseflnm"
@@ -488,7 +486,7 @@ if [ -s $SORTCOMPLETE ]; then
         isdiff "$difffile" $TMPOPT $TMPCOMPLETE
         backend $argf
         filterhits $TMPOPT $flth
-        postop $SORTCOMPLETE "/opt/developerbuddy/recentchanges"
+        postop $SORTCOMPLETE "/opt/developerbuddy/recentchanges" "$argf" "$flsrh"
         test -e "$difffile" && chown $USR "$difffile"
     fi
 fi
