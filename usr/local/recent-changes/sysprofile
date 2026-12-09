@@ -31,13 +31,13 @@ PATHS=("var/spool/cron")  # "usr/local/recent-changes" "etc"
 [[ "$5" != "" ]] && exec="$5"
 
 atmp=/tmp/ztmp$$ 					;	ch=/mnt/live/memory/images/
-fmt="%Y-%m-%d %H:%M:%S"	;	xdata3=$atmp/db_log.log
+xdata3=$atmp/db_log.log
 xdata=$atmp/log.log					;	SORTCOMPLETE=$atmp/list_complete_sorted.txt
 systemf=$atmp/filelist				;	debug_file=/tmp/sp.log
 T=()											;   args=()
 MATCH=()
 debug_log="false"						;   is_sum="false"  # ensure the right hash program is used and is set in get_hashmethod
-no_extension="false"
+no_extension="false"					;	checkSUM="true"
 
 # TMPF=$atmp/structure
 mkdir $atmp
@@ -130,7 +130,7 @@ else
 
         [ ! -d "$folder" ] && continue
         find "$folder" -not -type d -printf '%T@ %A@ %C@ %i %M %s %u %g %m /%P\0' >> $systemf
-        if [[ "$folder" == "$ch"000 ]]; then continue ; fi # dont hash kernel firmware
+        if [[ "$folder" == "$ch"000-* ]]; then continue ; fi # dont hash kernel firmware
 
         #binaries                  # ! -path '*/usr/share/*'  # etc  
             for subdir in bin sbin opt/porteus-scripts usr/bin usr/sbin usr/local/bin usr/local/sbin ; do
@@ -180,25 +180,26 @@ if [ "$md" == "mc" ]; then
     cores=$( nproc 2>/dev/null || echo 1)
     max_jobs=$(( cores > 16 ? 16 : cores ))
     y=$(( (x + max_jobs - 1) / max_jobs ))
-    xargs -0 -n "$y" -P "$max_jobs" "$SCRIPT_PATH"/profileloop $atmp $SORTCOMPLETE "/dev/null" "true" $xzm $checkMETHOD $debug_log $debug_file < $xdata3  # "batch1"
+    xargs -0 -n "$y" -P "$max_jobs" "$SCRIPT_PATH"/profileloop $atmp $SORTCOMPLETE "/dev/null" $checkSUM $xzm $checkMETHOD $debug_log $debug_file < $xdata3  # "batch1"
     # isoutput "mainloop1*" $SORTCOMPLETE  # if interleaving
 else
     get_hashmethod "sysprofile"
     while IFS= read -r -d '' p ; do
-        rblk "$p" $SORTCOMPLETE "/dev/null" "true" $xzm $debug_log $debug_file
+        rblk "$p" $SORTCOMPLETE "/dev/null" $checkSUM $xzm $debug_log $debug_file
     done < $xdata3
 fi
 #remaining dont hash but convert
 x=$(tr -cd '\0' < $xdata | wc -c)
 # if it is xzm only
 if (( x > 0 )); then
+    checkSUM="false"
     if [ "$md" == "mc" ]; then
         y=$(( (x + max_jobs - 1) / max_jobs ))
-        xargs -0 -n "$y" -P "$max_jobs" "$SCRIPT_PATH"/profileloop $atmp $SORTCOMPLETE "/dev/null" "false" $xzm $checkMETHOD $debug_log $debug_file < $xdata  # "batch2"
+        xargs -0 -n "$y" -P "$max_jobs" "$SCRIPT_PATH"/profileloop $atmp $SORTCOMPLETE "/dev/null" $checkSUM $xzm $checkMETHOD $debug_log $debug_file < $xdata  # "batch2"
         # isoutput "mainloop3*" $SORTCOMPLETE  # if interleaving
     else
         while IFS= read -r -d '' p ; do
-            rblk "$p" $SORTCOMPLETE "/dev/null" "false" $xzm $debug_log $debug_file
+            rblk "$p" $SORTCOMPLETE "/dev/null" $checkSUM $xzm $debug_log $debug_file
         done < $xdata
     fi
 fi
