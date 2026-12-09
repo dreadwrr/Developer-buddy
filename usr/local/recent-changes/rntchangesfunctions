@@ -676,7 +676,7 @@ while IFS= read -r p || [[ -n "$p" ]]; do
 			if ! (is_valid_date "$oat" && is_valid_date "$cat"); then 
 				continue
 			fi
-			dt="$f1 $f2" ; omt="$of1 $of2" ; ct="$f4 $f5"
+			dt="$f1 $f2" ; omt="$of1 $of2" ; ct="$f4 $f5" ; oin="$of6"
 			if [ "$checkSUM" == "true" ]; then
 				if [ ! -f "$cFILE" ]; then
 					echo "Deleted $dt $dt $label" >&"$routfd"
