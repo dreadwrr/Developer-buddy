@@ -153,7 +153,7 @@ sf=$MODULENAME"_"$FLBRAND
 if (( tmpSRHS > 0 )); then #store it in tmp
     test -d /tmp/rc || mkdir /tmp/rc
     r=$(find /tmp/rc -maxdepth 1 -type f -name '*rntfiles_MDY*' 2>/dev/null | wc -l)
-    if [ "$r" -eq "$tmpSRHS" ]; then #Clear last file
+    if [ "$r" -ge "$tmpSRHS" ]; then #Clear last file
         test -f /tmp/rc/full || { touch /tmp/rc/full ; cyan "searches builtup in /tmp/rc"; }
         for file in "/tmp/rc${MODULENAME}_MDY"*
         do
@@ -277,7 +277,7 @@ elif [ -f "$2" ]; then
     c=$2
 fi
 if [ -n "$c" ]; then
-    gpg --default-key $email --decrypt --dry-run $c 1> /dev/null
+    gpg --quiet --default-key $email --decrypt --dry-run $c 1> /dev/null
 #else
 #    gpg --local-user $email --output /dev/null --sign $3 1> /dev/null
 fi
@@ -385,7 +385,7 @@ if [ "$STATPST" == "true" ]; then
             fi
         else # its a log
             c=$( grep -c '^$' $source)
-            if  (( c == logCT )); then
+            if  (( c >= logCT )); then
                 sed -i '1,/^$/d' $source
             fi
             exec {outfd}>>"$source"
@@ -458,7 +458,7 @@ if [ "$STATPST" == "true" ]; then
 fi
 }
 encrypt() {
-t=(--encrypt -r $email -o "$1" "$2")
+t=(--encrypt -r "$email" -o "$1" "$2")
 cmmd=(gpg --yes)
 [[ "$4" = "true" ]] && cmmd+=(--quiet)
 [[ "$3" = "true" ]] && cmmd+=(--compress-level 0)
@@ -1322,7 +1322,7 @@ else
             if [[ "$app_start" = "0" ]]; then
                 if [[ "$lt_time" =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; then
                     lifetime_total=$(( lt_total + total_files ))
-                    lifetime_time=$(awk "BEGIN {print $lt_time + $total_time}")
+                    lifetime_time=$(awk "BEGIN {printf \"%.6f\", $lt_time + $total_time}")
                     sed -i "1s/.*/$lifetime_total $lifetime_time 0/" $CACHE_F  # write the store count back before encryption of cache file
                 else
                     echo "incorrect analytic data column 2 $ctimecache the time is: $lt_time and should be a float. use recentchanges reset or remove the file"
@@ -1373,7 +1373,7 @@ test -f $slog && rm $slog ; test -f $cerr && rm $cerr
 #x=$( echo "scale=2; $1 / $2" | bc)
 #echo "$x"
 #}
-convertn() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.2f\n", a/b }' ; }
+convertn() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.3f\n", a/b }' ; }
 # timedelta() { echo "scale=$3; $1 - $2" | bc ; }
 timedelta() { awk -v a="$1" -v b="$2" -v s="$3" 'BEGIN {printf "%.*f\n", s,  a - b}'  ; }   # awk -v a="$1" -v b="$2" 'BEGIN{printf "%.6f\n", a - b}'
 float_gt() {
@@ -1782,9 +1782,9 @@ lmt=""
 hashed=""
 adtcmd=""
 
-m_epoch=$mtime  # keep a reference
-mtime=$( normalize_ts "$mtime")
-itime=$( normalize_ts "$itime")
+#m_epoch=$mtime  # keep a reference
+#mtime=$( normalize_ts "$mtime")
+#itime=$( normalize_ts "$itime")
 mtime_frac=${mtime#*.}
 mtime_oct=$(( 10#$mtime_frac ))
 mtime_us=$(( mtime_sec * 1000000 + mtime_oct ))
@@ -1864,6 +1864,8 @@ read -r mtime atime itime i sym fs onr grp pmr cFILE <<< "$cur_line"
 y="$( escf_to_ap "$cFILE")"
 cFILE="$( unescf "$cFILE")"
 
+mtime=$( normalize_ts "$mtime")
+itime=$( normalize_ts "$itime")
 mtime_sec=${mtime%%.*}
 itime_sec=${itime%%.*}
 mt=$(date -d "@${mtime%%.*}" +"$fmt")
@@ -1918,6 +1920,8 @@ read -r mtime atime itime i sym nlinks fs onr grp pmr path <<< "$left"
 y="$( escf_to_ap "$path")"
 cFILE="$( unescf "$path")"
 
+mtime=$( normalize_ts "$mtime")
+itime=$( normalize_ts "$itime")
 mtime_sec=${mtime%%.*}
 itime_sec=${itime%%.*}
 mt=$(date -d "@$mtime_sec" +"$fmt")
@@ -1973,6 +1977,8 @@ log_lineout $debug_log $debug_file "itime: $itime and mtime: $mtime , pblk after
 y="$( escf_to_ap "$path")"
 cFILE="$( unescf "$path")"
 
+mtime=$( normalize_ts "$mtime")
+itime=$( normalize_ts "$itime")
 mtime_sec=${mtime%%.*}
 itime_sec=${itime%%.*}
 mt=$(date -d "@$mtime_sec" +"$fmt")
@@ -2275,10 +2281,10 @@ if (( ${#secondary[@]} )); then
     t=$( convertn $find_offset $p)
 
     if [ "$flsrh" == "true" ]; then
-        ag=$(awk "BEGIN{print $ag + $t}")  # ag=$( echo "$ag + $t" | bc)
+        ag=$(awk "BEGIN{printf \"%.3f\", $ag + $t}")  # ag=$( echo "$ag + $t" | bc)
         CMIN=(-cmin "-$ag")
     else
-        tmn=$(awk "BEGIN{print $tmn + $t}")  # tmn=$( echo "$tmn + $t" | bc)
+        tmn=$(awk "BEGIN{printf \"%.3f\", $tmn + $t}")  # tmn=$( echo "$tmn + $t" | bc)
         MMIN=(-mmin "-$tmn")
         CMIN=(-cmin "-$tmn")
     fi
@@ -2327,7 +2333,7 @@ v1=${letters[RANDOM % 52]}
 # while :; do v1=${letters[RANDOM % 52]} ; [[ "$v1" != "L" ]] && break ; done  # original optionally exclude if L so do doesnt conflict with L module when naming uid_L  # change made so _uid_ can have all ranges after uid_
 v2=${letters[RANDOM % 52]} ; (( RANDOM % 2 )) && v3=${u[RANDOM % 26]} || v3=${t[RANDOM % 26]} ; echo -n "$v1$v2$v3"
 }
-fixbre() { sed -e 's_\\_\\\\_g' -e 's_|_\\|_g' -e 's_^_\\^_g' -e 's_\._\\._g' -e 's_\]_\\]_g' -e 's_\[_\\[_g' -e 's_(_\\(_g' -e 's_)_\\)_g' -e 's_*_\\*_g' -e 's_\$_\\$_g' ; }  # escape for sed # -e 's_\&_\\&_g'  # only needed for replacement
+fixbre() { sed -e 's_\\_\\\\_g' -e 's_|_\\|_g' -e 's_\^_\\^_g' -e 's_\._\\._g' -e 's_\]_\\]_g' -e 's_\[_\\[_g'  -e 's_*_\\*_g' -e 's_\$_\\$_g' ; }  # -e 's_(_\\(_g' -e 's_)_\\)_g' # not needed # escape for sed # -e 's_\&_\\&_g'  # only needed for replacement
 # former iscopy design
 # local ofile="$1"
 # local -A created_cp_cam
