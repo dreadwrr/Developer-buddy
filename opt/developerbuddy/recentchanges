@@ -48,7 +48,7 @@ email="john.doe@email.com" # default for asymmetrical gpg auth for STATPST. asks
 
 logSIZE=450 # default 50mb for persistent storage pst
 
-logCT=300 # Max searches to store in pst storage before removing one
+logCT=300 # Max searches to store in logs.gpg pst storage before removing one
 
 logPRF="del"	 # del delete and stop    what to do on max logSIZE
                      # stop leave in place
