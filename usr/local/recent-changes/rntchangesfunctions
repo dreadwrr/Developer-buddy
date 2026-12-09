@@ -153,12 +153,15 @@ sf=$MODULENAME"_"$FLBRAND
 if (( tmpSRHS > 0 )); then #store it in tmp
     test -d /tmp/rc || mkdir /tmp/rc
     r=$(find /tmp/rc -maxdepth 1 -type f -name '*rntfiles_MDY*' 2>/dev/null | wc -l)
-    if [ "$r" -ge "$tmpSRHS" ]; then #Clear last file
+    if [ "$r" -ge "$tmpSRHS" ]; then
         test -f /tmp/rc/full || { touch /tmp/rc/full ; cyan "searches builtup in /tmp/rc"; }
         for file in "/tmp/rc${MODULENAME}_MDY"*
         do
-            rm -f $file
-            break
+            [[ -e $file ]] || continue
+            (( r < tmpSRHS )) && break
+            rm -f -- "$file"
+            # break  # used to Clear last file only
+            (( r-- ))
         done
     fi
     awk 'NF' $1 > $TMPCOMPLETE; mv $TMPCOMPLETE $1
@@ -693,7 +696,7 @@ while IFS= read -r p || [[ -n "$p" ]]; do
 				fi
 				# [[ "$cs" != "None" && "$ocs" != "None" ]] || continue
 			else
-				ocam="$of9" ; cam="$f9" ; usec="$of13" ; ousec="$f13"
+				ocam="$of9" ; cam="$f9" ; usec="$f13" ; ousec="$of13"
 			fi
 			if [ -n "$oin" ] && [ "$oin" -ge 0 ] 2>/dev/null; then
 				is_valid_date "$dt" && is_valid_date "$omt" || continue
