@@ -3,16 +3,20 @@ import sqlite3
 import time
 import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
 from hanlymc import hanly
-from pyfunctions import ap_encode
 from pyfunctions import detect_copy
 from pyfunctions import GREEN, RESET
 from pyfunctions import escf_py
 from pyfunctions import increment_f
-# 06/10/2026
+
+# 12/07/2026
 
 
-def logger_process(results, sys_records, rout, scr, cerr, created, dbopt="/usr/local/recent-changes/recent.db", ps=False):
+def logger_process(results, sys_records, rout, scr, cerr, created, dbopt=None, ps=False):
+    if not dbopt:
+        script_path = str(Path(__file__).resolve().parent)
+        dbopt = script_path + "/recent.db"
 
     key_to_files = {
         "flag": [rout],
@@ -65,13 +69,13 @@ def logger_process(results, sys_records, rout, scr, cerr, created, dbopt="/usr/l
                                         filepath = msg[1]
                                         changetime = msg[2]
 
-                                        y = ap_encode(filepath)
+                                        # y = ap_encode(filepath)
                                         label = escf_py(filepath)
 
                                         # windows if creation time is greater than modified time it could be a copy, a download or a created file
                                         # this differs from linux that has no creation time but casmod or change as mod can be put instead
                                         # change as modified means it is significant in that it could be a downloaded file with preserved metadata
-                                        if f'"{y}"' in created:
+                                        if label in created:
                                             # if inode == created[y]:
                                             print(f'Created {timestamp} {changetime} {label}', file=file)
 

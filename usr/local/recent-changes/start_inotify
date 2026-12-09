@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# supress output helper script to launch inotifywait optional logging   09/15/2025 07/22/2026
-#nohup /usr/local/recent-changes/inotify "$@" > /dev/null 2>&1 &
+# supress output helper script to launch inotifywait optional logging   09/15/2025 12/07/2026
+# nohup /usr/local/recent-changes/inotify "$@" > /dev/null 2>&1 &
 # SCRIPT_PATH="$( dirname "$0")"
-. /usr/local/recent-changes/inotifyfunctions
+export SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_PATH"/inotifyfunctions  # . /usr/local/recent-changes/inotifyfunctions
+
 fmt="%Y-%m-%d %H:%M:%S"
 inotify_pid_file="$5"
 inotify_debug_file="$6"  # core inotify debug output
@@ -19,7 +21,12 @@ if ! oldpid "$inotify_pid_file"; then
     echo "failed to close a previously running process quiting" >> "$inotify_debug_file"
     exit 1
 fi
-setsid /usr/local/recent-changes/inotify "$@" >> "$inotify_debug_file" 2>&1 &  # nohup /usr/local/recent-changes/inotify "$@" >> "$inotify_debug_file" 2>&1 &
+
+# grep -r inotify /proc/*/fdinfo/* 2>/dev/null | wc -l  # current usage
+# cat /proc/sys/fs/inotify/max_user_watches  # watch limit
+# echo 131620 > /proc/sys/fs/inotify/max_user_watches  # increase by twice the default
+
+setsid "$SCRIPT_PATH"/inotify "$@" >> "$inotify_debug_file" 2>&1 &  # nohup "$SCRIPT_PATH"/inotify "$@" >> "$inotify_debug_file" 2>&1 & # /usr/local/recent-changes
 pid=$!
 sleep 1
 
@@ -30,4 +37,3 @@ fi
 
 # awk '{print $22}' /proc/5473/stat
 printf '%s|%s\n' "$pid" "$(ps -o lstart= -p "$pid")" > "$inotify_pid_file"
-

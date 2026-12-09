@@ -1,11 +1,15 @@
 #!/bin/bash
-#   recentchanges query                recentchanges v6.7                                                                              07/24/2026
+#   recentchanges query                recentchanges v6.8                                                                              12/07/2026
 #   retrieval of data  from  /tmp  or  logpst and statpst
 #. /usr/share/porteus/porteus-functions
 #get_colors
-. /usr/local/recent-changes/rntchangesfunctions
+#CONFIG_FILE="/opt/developerbuddy/recentchanges" ; [[ ! -f "$CONFIG_FILE" ]] && { echo missing config file set CONFIG_FILE= in "$SCRIPT_PATH"/inotify ; exit 1 ; }
+#. "$CONFIG_FILE"
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_PATH"/rntchangesfunctions
 get_colors
-. /usr/local/recent-changes/heuristics
+. "$SCRIPT_PATH"/heuristics
+
 # CHANGABLE
 # CHANGABLE booleans
 outputTFILE="false"  # show the report in /tmp
@@ -13,11 +17,14 @@ outputTFILE="false"  # show the report in /tmp
 outputPSTFILE="false"  # show the report in /home/$USR/Downloads
 genPSTTFILE="false"  # Run heuristics on PST and include in the report?
 # End CHANGABLE
-rtmp=/tmp/rtmp$$						;	trc=/tmp/rc
+rtmp=/tmp/rtmp$$									;	trc=/tmp/rc
 xdata=$rtmp/logs_decrypted.log			;	report=/query_$timestamp
-dr=/usr/local/recent-changes			;	TOPT=$rtmp/tmpfile.log
-logpst=$dr/logs.gpg						;	output_file=$rtmp/output.log
-statpst=$dr/stats.gpg					;	flth=$dr/flth.csv
+TOPT=$rtmp/tmpfile.log
+
+output_file=$rtmp/output.log
+#dr="$SCRIPT_PATH"								;	logpst=$dr/logs.gpg
+#flth=$dr/flth.csv									;	statpst=$dr/stats.gpg
+
 timestamp=$(date +"MDY_%m-%d-%y-TIME_%R"|tr ':' '_')
 mkdir $rtmp
 if [ "$STATPST" == "true" ]; then
@@ -25,7 +32,7 @@ if [ "$STATPST" == "true" ]; then
         cyan "Pulling logs from persistent storage"
         if gpg -d -o $xdata $logpst; then #decrypt
 			# debug decrypt logs.gpg
-            cp $xdata /tmp/logdebug
+            # cp $xdata /tmp/logdebug
 			# sed -i '/NOTA-FI-LE 77:77:77/d' $xdata
 			cd /home/$2/Downloads || exit
 			rm query_MDY* > /dev/null 2>&1
@@ -35,11 +42,29 @@ if [ "$STATPST" == "true" ]; then
 			cyan "Top 3(1) directories(dir)"
 			dirs=$(awk '
 			{
+			    # only works with gawk
 				# Match quoted file path in the line
-				match($0, /"[^"]+"/, m)
-				if (m[0] != "") {
-					gsub(/"/, "", m[0])
-					path = m[0]
+				# match($0, /"[^"]+"/, m)
+				# if (m[0] != "") {
+				#	gsub(/"/, "", m[0])
+				#	path = m[0]
+                #
+				#	# Extract directory by removing final component
+				#	if (path ~ /\//) {
+				#		sub(/\/[^/]+$/, "", path)
+				#	} else {
+				#		path = "[no dir]"
+				#	}
+                #
+				#	dirs[path]++
+				#  }
+
+                # works with mawk and gawk
+				# Match quoted file path in the line
+				path = $0
+				sub(/^[^"]*"/, "", path)
+				sub(/".*$/, "", path)
+				if (path != "") {
 
 					# Extract directory by removing final component
 					if (path ~ /\//) {
@@ -62,8 +87,10 @@ if [ "$STATPST" == "true" ]; then
 			else
 				echo "$dirs" | head -n 1
 			fi
-            echo ; cyan "Most common extensions" ; echo
+            echo ; cyan "Most common extensions" # ; echo
             ext $xdata
+            cyan "By mime type"
+            mimes $xdata
 			green "Please wait..."
             cyan "Search statistics:"
             echo Access time
@@ -73,7 +100,7 @@ if [ "$STATPST" == "true" ]; then
 			asz $xdata
 			} 2>&1 | tee $output_file
 			echo
-			[ "$genPSTTFILE" == "true" ] && { green "Generating heuristics..." ; { echo; echo "Heuristics"; echo; } >> $TOPT; } && /usr/local/recent-changes/heuristics $xdata $TOPT && { echo; green "Heuristics complete"; }
+			[ "$genPSTTFILE" == "true" ] && { green "Generating heuristics..." ; { echo; echo "Heuristics"; echo; } >> $TOPT; } && "$SCRIPT_PATH"/heuristics $xdata $TOPT && { echo; green "Heuristics complete"; }
             #shred -u $xdata
             rm $xdata
 			perl -pe 's/\e(\[[0-9;?]*[a-zA-Z]|[\(\)][AB])//g' -i "$output_file"   # remove ASCII text
@@ -90,9 +117,10 @@ if [ "$STATPST" == "true" ]; then
 						gsub(/^[ \t"]+|[ \t"]+$/, "", action)
 
 						if (action == "Modified") {
-							# Remove quotes from the path
+							
 							path = $4
-							gsub(/^"|"$/, "", path)
+							# Remove quotes from the path
+							# gsub(/^"|"$/, "", path)
 
 							counts[path]++
 							found = 1
@@ -114,9 +142,10 @@ if [ "$STATPST" == "true" ]; then
 						gsub(/^[ \t"]+|[ \t"]+$/, "", action)
 
 						if (action == "Deleted") {
-							# Remove quotes from the path
+							
 							path = $4
-							gsub(/^"|"$/, "", path)
+							# Remove quotes from the path
+							# gsub(/^"|"$/, "", path)
 
 							counts[path]++
 							found = 1
@@ -138,9 +167,10 @@ if [ "$STATPST" == "true" ]; then
 						gsub(/^[ \t"]+|[ \t"]+$/, "", action)
 
 						if (action == "Replaced") {
-							# Remove quotes from the path
+							
 							path = $4
-							gsub(/^"|"$/, "", path)
+							# Remove quotes from the path
+							# gsub(/^"|"$/, "", path)
 
 							counts[path]++
 							found = 1
@@ -162,9 +192,10 @@ if [ "$STATPST" == "true" ]; then
 						gsub(/^[ \t"]+|[ \t"]+$/, "", action)
 
 						if (action == "Overwrite") {
-							# Remove quotes from the path
+							
 							path = $4
-							gsub(/^"|"$/, "", path)
+							# Remove quotes from the path
+							# gsub(/^"|"$/, "", path)
 
 							counts[path]++
 							found = 1
@@ -188,9 +219,10 @@ if [ "$STATPST" == "true" ]; then
 						gsub(/^[ \t"]+|[ \t"]+$/, "", action)
 
 						if (action == "Nosuchfile") {
-							# Remove quotes from the path
+							
 							path = $4
-							gsub(/^"|"$/, "", path)
+							# Remove quotes from the path
+							# gsub(/^"|"$/, "", path)
 
 							counts[path]++
 							found = 1
@@ -232,12 +264,19 @@ if [ -d $trc ] && [ "$STATPST" == "false" ]; then
 		rm query_MDY* > /dev/null 2>&1
 		srhc=$( sed -n '/^[[:space:]]*$/p' $ofile | wc -l) ; (( srhc++ ))
 		(
-        echo "Top 5 files created"
+        echo "Top 7 files"
 		awk '
 		{
-			match($0, /"([^"]+)"/, arr)
-			if (arr[1] != "") print arr[1]
-		}' "$ofile" | sort | uniq -c | sort -nr | head -n 5
+			# only works with gawk
+			# match($0, /"([^"]+)"/, arr)
+			# if (arr[1] != "") print arr[1]
+            # works with mawk and gawk
+			# Match quoted file path in the line
+			path = $0
+			sub(/^[^"]*"/, "", path)
+			sub(/".*$/, "", path)
+			print path
+		}' "$ofile" | sort | uniq -c | sort -nr | head -n 7
         echo ; echo ; echo "Initiating recursive checks..." ; echo
         echo Access time
 		aat $ofile ; echo
@@ -351,8 +390,15 @@ if [ -d $trc ] && [ "$STATPST" == "false" ]; then
 			if (i == 1) first_ts = timestamp
 			if (i == n) last_ts = timestamp
 
-			match(lines[i], /"[^"]+"/, match_arr)
-			filepath = match_arr[0]
+			# match(lines[i], /"[^"]+"/, match_arr)
+			# filepath = match_arr[0]
+			
+            # works with mawk and gawk
+			filepath = lines[i]
+			# leave the quotes in
+			sub(/^[^"]*/, "", filepath)
+			sub(/".*$/, "\"", filepath)		
+
 			if (filepath != "")
 			  files[filepath]++
 		  }
@@ -382,13 +428,14 @@ if [ -d $trc ] && [ "$STATPST" == "false" ]; then
 		' "$ofile"
         echo ;  cyan "Most common extensions"
         ext $ofile
-
-#			rest = substr(lines[i], RSTART + RLENGTH)
-#      		if (match(rest, /[0-9]+/, ino_match)) {
-#        		inode = ino_match[0]
-#      		} else {
-#        		inode = ""
-#      		}
+        echo ; cyan "By mime type"
+        mimes $ofile
+        #rest = substr(lines[i], RSTART + RLENGTH)
+        #if (match(rest, /[0-9]+/, ino_match)) {
+        #    inode = ino_match[0]
+        #} else {
+        #    inode = ""
+        #}
 		echo ; echo "Most Replaced by inode (awk generated)"
 
 		awk -v RS="" -v max=7 '
@@ -396,8 +443,12 @@ if [ -d $trc ] && [ "$STATPST" == "false" ]; then
 			n = split(snapshot, lines, "\n")
 			for (i = 1; i <= n; i++) {
 				# Match quoted filename
-				if (match(lines[i], /"([^"]+)"/, m)) {
-				    path = m[1]
+				# if (match(lines[i], /"([^"]+)"/, m)) {
+				#     path = m[1]
+				path = lines[i]
+				sub(/^[^"]*"/, "", path)
+				sub(/".*$/, "", path)
+				if (path != "") {
 
 				    # Everything after the quoted filename
 				    rest = substr(lines[i], RSTART + RLENGTH)
@@ -454,7 +505,7 @@ if [ -s $flth ]; then
     cat $flth
 	) 2>&1 | tee -a $output_file
 	if [ "$outputTFILE" = "true" ]  && [ "$STATPST" == "false" ] && [ -d $trc ]; then test -e $output_file && green "Report in /tmp" ; cp $output_file /tmp$report ; fi
-	z="Cache items can be cleared with cache clear script /usr/local/recent-changes/. takes one arg username or default guest will be used"
+	z="Cache items can be cleared with cache clear script $SCRIPT_PATH/clearcache. takes optional arg username"
 	[[ "$ANALYTICS" == "true" ]] && (( srhc % 5 == 0 )) && echo "$z"
 	[[ "$STATPST" == "true" ]] && (( srhc % 10 == 0 )) && echo "$z"
 	if [ "$outputPSTFILE" == "true" ] && [ "$STATPST" == "true" ]  && [ "$genPSTTFILE" == "true" ] && [ -s $logpst ]; then
@@ -465,4 +516,5 @@ if [ -s $flth ]; then
 		cp $output_file /home/$2/Downloads$report
 	fi
 fi
-rm -rf $rtmp
+rm -rf "$rtmp"
+

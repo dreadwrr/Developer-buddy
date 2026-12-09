@@ -1,41 +1,41 @@
 #!/bin/bash
-#     recentchanges general functions    validprogram       gettime                                                                03/25/2026
+#     recentchanges general functions    validprogram       gettime                                                                12/07/2026
 #This function returns the root directory or null if it is in  /  of system
 validprogram() {
-local LOGFILE=$1	; local FCOUNT=0
-local BASEDIR=""	; local DEPTH=0
+local LOGFILE=$1		; local FCOUNT=0
+local BASEDIR=""		; local DEPTH=0
 local y=0				; local p=0
 local z=""				; local strt=0
 local ABSTRING=""
 local BCSTRING=""
 local CDSTRING=""
 BASEDIR=$( cat $LOGFILE | uniq -c | sort -sr | head -n 1 | awk '{print $2}')
-DEPTH=$( echo "${BASEDIR}" | awk -F '/' '{print NF-1}')
-FCOUNT=$( grep -c "${BASEDIR}" $LOGFILE)
+DEPTH=$( echo "$BASEDIR" | awk -F '/' '{print NF-1}')
+FCOUNT=$( grep -c "$BASEDIR" $LOGFILE)
 p=0
 z=$( insetdirectory)
 if [ "$z" != "" ]; then
-	if (( z == DEPTH)); then
-    	strt=$z
+    if (( z == DEPTH)); then
+        strt=$z
     else
-    	strt=$(( z + 1))
+        strt=$(( z + 1))
     fi
 else
     strt=2
 fi
 for ((i=strt; i<=DEPTH; i++))
 do
-	IDIR=$( echo "${BASEDIR}" | cut -d '/' -f 1-$i)
-	y=$( grep -c "^${IDIR}" $LOGFILE)
-	if (( y >= p )); then
-		p=$y
-		CDSTRING=$IDIR
-	else
-		break
-	fi
+    IDIR=$( echo "$BASEDIR" | cut -d '/' -f 1-$i)
+    y=$( grep -c "^${IDIR}" $LOGFILE)
+    if (( y >= p )); then
+        p=$y
+        CDSTRING=$IDIR
+    else
+        break
+    fi
 done
 BASEDIR=$CDSTRING
-echo "${BASEDIR}"
+echo "$BASEDIR"
 }
 #iis system directory and return the root directory
 insetdirectory() {
@@ -77,9 +77,9 @@ template+=("/var/")
 for element in "${template[@]}"; do
     result=$( echo "$BASEDIR" | grep -o "^$element")
     if [ "$result" != "" ]; then
-        d=$( echo "${result}" | awk -F '/' '{print NF-1}')
+        d=$( echo "$result" | awk -F '/' '{print NF-1}')
         echo $d
-	    break
+        break
     else
         echo ""
     fi
@@ -95,10 +95,10 @@ SRTTIME=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}')
 s=$(date -d "$SRTTIME" "+%s")
 RANGE=$(( s + argone ))
 if [ "$THETIME" == "noarguser" ]; then
-	RANGE=$(( s + 300 ))
+    RANGE=$(( s + 300 ))
 fi
 PRD=$(date -d "@$RANGE" +'%Y-%m-%d %H:%M:%S')
-FINTIME=$( awk -F" " -v tme="$PRD" '$0 < tme' $SORTCOMPLETE | sort -sr | head -n 1 | awk -F ' ' '{print $1 " " $2}')
+FINTIME=$( awk -F" " -v tme="$PRD" '{ ts = $1 " " $2; if (ts <= tme) print }' $SORTCOMPLETE | sort -sr | head -n 1 | awk -F ' ' '{print $1 " " $2}')  # $( awk -F" " -v tme="$PRD" '$0 < tme' $SORTCOMPLETE | sort -sr | head -n 1 | awk -F ' ' '{print $1 " " $2}') # original
 f=$(date -d "$FINTIME" "+%s")
 DIFFTIME=$(( f - s ))
 ENDTM=$(date -d "@$DIFFTIME" -u +'%H:%M:%S')
@@ -113,5 +113,6 @@ if [ "$THETIME" == "noarguser" ]; then echo "Specified: "$argone "minutes" >> $2
 echo -e $ST" Start" >> $2
 echo -e $FN" Finish" >> $2
 echo -e $srcE" Compile time" >> $2
-echo "${ENDTM}"
+echo "$ENDTM"
 }
+

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#inotify db6.5                     07/20/2026
+#inotify db6.8                     12/07/2026
 # inotify to watching either / or /mnt/live/memory/changes. filters out some files and also browser suppressions in sbwr array. this is part of general excludes see rntchangesfunctions.
 # Also filters out app inclusions in inotifyexl array in general excludes section
 # result of wanting to prepare hashed files that are downloads from a package manager or are copied files that have preserved
@@ -10,15 +10,14 @@
 # save the hash for the main search. So if anything goes wrong with inotify the results are not effected.
 #
 # result created cache of created files over 1MB and also output to a created files log
-
-#SCRIPT_PATH="$( dirname "$0")"
-#. "$SCRIPT_PATH"/rntchangesfunctions
-CONFIG_FILE="/opt/developerbuddy/recentchanges"
-SCRIPT_PATH="/usr/local/recent-changes"
+#SCRIPT_PATH="$( dirname "$0")"  # env > /home/guest/env.env
+[[ -z "$SCRIPT_PATH" ]] && SCRIPT_PATH="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"  # /usr/local/recent-changes
 . "$SCRIPT_PATH"/rntchangesfunctions
-
+CONFIG_FILE="/opt/developerbuddy/recentchanges" ; [[ ! -f "$CONFIG_FILE" ]] && { echo missing config file set CONFIG_FILE= in "$SCRIPT_PATH"/inotify ; exit 1 ; }
+. "$CONFIG_FILE"
 MOUNT_FOLDERS=("mnt" "media")
 MOUNTS_INCLUDE=("home")
+
 
 # general excludes regex
 # subtitutes
@@ -30,11 +29,6 @@ inclusion=(
     ".*/Downloads/${LCLMODULENAME}x"
     "/tmp/${LCLMODULENAME}x"
     "/tmp/rc/${LCLMODULENAME}_MDY"
-    "/usr/local/recent-changes/flth.csv"
-    "/usr/local/recent-changes/logs.gpg"
-    "/usr/local/recent-changes/recent.gpg"
-    "/usr/local/recent-changes/stats.gpg"
-    "/usr/local/recent-changes/ctimecache.gpg"
     "\.local/share/recently-used.xbel"
     "$output_file"
     "$cache_file"
@@ -99,8 +93,8 @@ cd "$pst" || exit
 
 sbwr
 inotifyexl
-get_inclusion $CONFIG_FILE
-inclusion+=("$log" "$stat" "$db" "$cache")
+# get_inclusion $CONFIG_FILE  # get email from config
+inclusion+=("$logpst" "$statpst" "$pydbpst" "$ctimecache" "$flth")  # localfiles function from $CONFIG_FILE # formerly $log $stat $db $cache localfiles from get_inclusion
 
 # exec 200>"$LOCKFILE"
 mkdir -p $datadict || exit ; chmod 700 $datadict
@@ -243,7 +237,7 @@ timeout "$time" inotifywait -m -r --exclude "$exclude" -e create -e moved_to -e 
                     fi
                 fi
 
-                { find "$o" -printf "%T@ %A@ %C@ %i %M %n %s %u %g %m %p|%l\0" 2>/dev/null; } |
+                { find "$o" -printf "%T@ %A@ %C@ %i %M %n %s %u %g %m %p//|%l\0" 2>/dev/null; } |
                 while IFS= read -r -d '' record; do
                     [[ -z "$record" ]] && continue
 
@@ -274,6 +268,4 @@ done
 #while IFS= read -r d; do dpaths+=("$d") ; done < <(find /var -maxdepth 5 -type d ) #
 # downloads can be in /tmp , /var   /var/slapt-get    /var/cache    etc
 # if it is another distro we dont want changes **
-# grep -r inotify /proc/*/fdinfo/* 2>/dev/null | wc -l  # current usage
-# cat /proc/sys/fs/inotify/max_user_watches  # watch limit
 

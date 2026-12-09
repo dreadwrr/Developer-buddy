@@ -43,15 +43,17 @@ try:
 
 except ImportError:
     SV_TTK = False
+
 USE_BOOTSTRAP = False
 if TK_AVAILABLE:
     try:
         import ttkbootstrap as ttk
         USE_BOOTSTRAP = True
-    except ImportError:
+    except ImportError as e:
+        print(e)
         from tkinter import ttk
         USE_BOOTSTRAP = False
-# 11/17/2026
+# 11/27/2026
 
 # see pyfunctions.py cache clear patterns for db
 
@@ -92,7 +94,7 @@ search_index = -1
 def sort_column(tree, cur, selected_table, _col, column_names):
 
     if TABLE_ROW_COUNTS.get(selected_table, 0) > LARGE_TABLE_THRESHOLD:
-        global sort_directions
+        sort_directions
         ascending = sort_directions.get(_col, True)
         sort_directions[_col] = not ascending
         sql = f'SELECT * FROM "{selected_table}" ORDER BY "{_col}" {"ASC" if ascending else "DESC"}'
@@ -103,7 +105,7 @@ def sort_column(tree, cur, selected_table, _col, column_names):
 
 
 def _sort_column(tree, col, columns):
-    global sort_directions
+    sort_directions
     # index_ = columns.index(col)
     ascending = sort_directions.get(col, True)
     sort_directions[col] = not ascending
@@ -153,7 +155,7 @@ def insert_batch(table, cur, all_columns, batch_size=500):
 def load_table(table, cur, sql, table_name, batch_size=500):
 
     global after_id
-    global TABLE_ROW_COUNTS
+    TABLE_ROW_COUNTS
 
     if after_id is not None:
         table.after_cancel(after_id)
@@ -305,7 +307,7 @@ def hardlinks(database, target, conn, cur, email, compLVL):
     return None
 
 
-def clear_cache(database, target, flth, conn, cur, email, usr, compLVL):
+def clear_cache(script_path, database, target, flth, conn, cur, email, usr, compLVL):
     files_d = get_delete_patterns(usr)
     filename_pattern = None
     count = 0
@@ -329,24 +331,25 @@ def clear_cache(database, target, flth, conn, cur, email, usr, compLVL):
 
         print("Cache files cleared.")
 
-        reset_csvliteral
+        is_diff = reset_csvliteral(flth)
+        if is_diff:
+            print("Filter hits cleared.")
 
-        try:
+        # try:
+        #     result = subprocess.run(
+        #         [script_path + "/clearcache", usr, "yes"],
+        #         check=True,
+        #         capture_output=True,
+        #         text=True
+        #     )
+        #     print(result)
+        # except subprocess.CalledProcessError as e:
 
-            result = subprocess.run(
-                ["/usr/local/recent-changes/clearcache", usr, "yes"],
-                check=True,
-                capture_output=True,
-                text=True
-            )
-            print(result)
-        except subprocess.CalledProcessError as e:
-
-            print("Bash failed to clear flth.csv:", e.returncode)
-            if e.stdout:
-                print("\n", e.stdout)
-                print(e.stdout)
-            print("Error:", e.stderr)
+        #     print("Bash failed to clear flth.csv:", e.returncode)
+        #     if e.stdout:
+        #         print("\n", e.stdout)
+        #         print(e.stdout)
+        #     print("Error:", e.stderr)
 
         return count
 
@@ -356,7 +359,7 @@ def clear_cache(database, target, flth, conn, cur, email, usr, compLVL):
         return None
 
 
-def clear_sys(database, target, conn, cur, config_file, email, compLVL, dcr=True):
+def clear_sys(script_path, database, target, conn, cur, config_file, email, compLVL, dcr=True):
     try:
         if table_has_data(conn, "sys"):
             cur.execute("DELETE FROM sys")
@@ -369,8 +372,7 @@ def clear_sys(database, target, conn, cur, config_file, email, compLVL, dcr=True
             nc = intst(database, compLVL)
             rlt = encr(database, target, email, no_compression=nc, dcr=True)
             if rlt:
-
-                update_config(config_file, "proteusSHIELD", "true")
+                update_config(script_path, config_file, "proteusSHIELD", "true")
 
                 print("Sys table cleared.")
                 return True
@@ -401,12 +403,12 @@ def activateps(parsedsys, new_mime_rows, database, target, conn, cur, email, com
     return True
 
 
-def ps(database, target, conn, cur, config_file, email, turbo, compLVL, checkMETHOD):
+def ps(script_path, database, target, conn, cur, config_file, email, turbo, compLVL, checkMETHOD):
     parsed_sys = []
 
     if not table_has_data(conn, "sys"):
 
-        parsed_sys = hash_system_profile(checkMETHOD, turbo)
+        parsed_sys = hash_system_profile(script_path, checkMETHOD, turbo)
 
     else:
         user_input = input("Previous sys data has to be cleared. continue? (y/n): ").strip().lower()
@@ -414,11 +416,11 @@ def ps(database, target, conn, cur, config_file, email, turbo, compLVL, checkMET
             return False
         print("Clearing sys table")
 
-        if not clear_sys(database, target, conn, cur, config_file, email, compLVL, dcr=True):
+        if not clear_sys(script_path, database, target, conn, cur, config_file, email, compLVL, dcr=True):
             print("initial Sys clear failed. exiting...")
             return False
 
-        parsed_sys = hash_system_profile(checkMETHOD, turbo)
+        parsed_sys = hash_system_profile(script_path, checkMETHOD, turbo)
 
     # process results
     if parsed_sys:
@@ -429,14 +431,13 @@ def ps(database, target, conn, cur, config_file, email, turbo, compLVL, checkMET
         parsed_sys, new_mime_rows, _ = convert_mime_to_int(parsed_sys, mime_hashmap, id_to_mime)
 
         if activateps(parsed_sys, new_mime_rows, database, target, conn, cur, email, compLVL):
-
-            update_config(config_file, "proteusSHIELD", "false")
+            update_config(script_path, config_file, "proteusSHIELD", "false")
 
             return True
         else:
             print("Failed to insert profile into db")
     else:
-        print("System profile failed in /usr/local/recent-changes/sysprofile")
+        print(f"System profile failed in {script_path}/sysprofile")
     return False
 
 
@@ -517,21 +518,21 @@ def prev_search(tree, column, search_text):
     search_index = result if result is not None else -1
 
 
-def results(database, target, conn, cur, email, user, flth, config_path, turbo, compLVL, checkMETHOD, bootstrapTHEME, defaultTHEME):
+def results(script_path, database, target, conn, cur, email, user, flth, config_path, turbo, compLVL, checkMETHOD, bootstrapTHEME, defaultTHEME):
 
     # for testing theme precedence
-    global USE_BOOTSTRAP
-    USE_BOOTSTRAP = False
+    # global USE_BOOTSTRAP
+    # USE_BOOTSTRAP = False
 
-    icon_path = "/usr/local/recent-changes/Documents/crests/port.png"
+    icon_path = script_path + "/Documents/crests/port.png"
 
     if USE_BOOTSTRAP:
         root = ttk.App(title="Database Viewer", iconphoto=icon_path)  # , theme=bootstrapTHEME
         img = tk.PhotoImage(file=icon_path)
     else:
-        azure_path = "/usr/local/recent-changes/azure.tcl"
-        forest_dark = "/usr/local/recent-changes/forest-dark.tcl"
-        forest_light = "/usr/local/recent-changes/forest-light.tcl"
+        azure_path = script_path + "/azure.tcl"
+        forest_dark = script_path + "/forest-dark.tcl"
+        forest_light = script_path + "/forest-light.tcl"
 
         if defaultTHEME not in ("dark", "light"):
             defaultTHEME = "dark"
@@ -640,17 +641,17 @@ def results(database, target, conn, cur, email, user, flth, config_path, turbo, 
         load_table(tree, cur, f'SELECT * FROM "{selected_table.get()}"', selected_table.get())
 
     def clear_sys_and_redraw():
-        if clear_sys(database, target, conn, cur, config_path, email, compLVL, dcr=True):
+        if clear_sys(script_path, database, target, conn, cur, config_path, email, compLVL, dcr=True):
             selected_table.set("logs")
             table_menu.event_generate("<<ComboboxSelected>>")
 
     def index_system():
-        if ps(database, target, conn, cur, config_path, email, turbo, compLVL, checkMETHOD):
+        if ps(script_path, database, target, conn, cur, config_path, email, turbo, compLVL, checkMETHOD):
             selected_table.set("sys")
             table_menu.event_generate("<<ComboboxSelected>>")
 
     def clr_cache():
-        count = clear_cache(database, target, flth, conn, cur, email, user, compLVL)
+        count = clear_cache(script_path, database, target, flth, conn, cur, email, user, compLVL)
         if count:
             selected_table.set("logs")
             table_menu.event_generate("<<ComboboxSelected>>")
@@ -863,18 +864,19 @@ def showdb(question):
 def main():
 
     config_path = sys.argv[1]
-    dbtarget = sys.argv[2]
-    usr = sys.argv[3]
-    email = sys.argv[4]
-    turbo = sys.argv[5]
-    compLVL = int(sys.argv[6])
-    # checkSUM = to_bool(sys.argv[7])
-    checkMETHOD = sys.argv[8]
-    bootstrapTHEME = sys.argv[9] if len(sys.argv) > 9 else None
-    defaultTHEME = sys.argv[10] if len(sys.argv) > 10 else None
-    reset = to_bool(sys.argv[11]) if len(sys.argv) > 11 else False
-    logpst = sys.argv[12] if len(sys.argv) > 12 else None
-    statpst = sys.argv[13] if len(sys.argv) > 13 else None
+    script_path = sys.argv[2]  # SCRIPT_PATH = str(Path(__file__).resolve().parent)
+    dbtarget = sys.argv[3]
+    usr = sys.argv[4]
+    email = sys.argv[5]
+    turbo = sys.argv[6]
+    compLVL = int(sys.argv[7])
+    # checkSUM = to_bool(sys.argv[8])
+    checkMETHOD = sys.argv[9]
+    bootstrapTHEME = sys.argv[10] if len(sys.argv) > 10 else None
+    defaultTHEME = sys.argv[11] if len(sys.argv) > 11 else None
+    reset = to_bool(sys.argv[12]) if len(sys.argv) > 12 else False
+    logpst = sys.argv[13] if len(sys.argv) > 13 else None
+    statpst = sys.argv[14] if len(sys.argv) > 14 else None
 
     output = getnm(dbtarget, '.db')
 
@@ -946,7 +948,7 @@ def main():
                         print(f'Searches {cnt}')  # count
                         print()
                         cur.execute('''
-                        SELECT filename, mime_id
+                        SELECT DISTINCT filename, mime_id
                         FROM logs
                         WHERE TRIM(filename) != ''
                         ''')  # Ext
@@ -955,6 +957,7 @@ def main():
                         extensions = []
                         directories = []
                         mime_ids = []
+                        # seen_f = set()
                         for filename, mime_id in filenames:
                             if not filename:
                                 continue
@@ -1042,9 +1045,9 @@ def main():
                             for filename, count in top_5_filenames:
                                 print(f'{count} {filename}')
                         print()
-                        print(f"{RED}Filter{RESET}")
-                        flth = '/usr/local/recent-changes/flth.csv'
+                        flth = script_path + '/flth.csv'
                         if os.path.isfile(flth):
+                            print(f"{RED}Filter{RESET}")
                             with open(flth, 'r') as file:
                                 for line in file:
                                     print(line, end='')
@@ -1059,7 +1062,7 @@ def main():
                                     wish_path = shutil.which("wish")
                                     if _display and wish_path:
                                         print(f'database in: {tempdir}')
-                                        results(dbopt, dbtarget, conn, cur, email, usr, flth, config_path, turbo, compLVL, checkMETHOD, bootstrapTHEME, defaultTHEME)
+                                        results(script_path, dbopt, dbtarget, conn, cur, email, usr, flth, config_path, turbo, compLVL, checkMETHOD, bootstrapTHEME, defaultTHEME)
                                         return 0
                                     elif not wish_path:
                                         print("Install tk to display db.")
@@ -1078,7 +1081,7 @@ def main():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 9:
+    if len(sys.argv) < 10:
         print("Error insufficient number of arguments supplied to query.py")
         sys.exit(1)
     sys.exit(main())

@@ -1,13 +1,13 @@
 #!/bin/bash
 get_vrn(){
 if [ "$1" = "-v" ]; then
-   echo "version 6.7"
+   echo "version 6.8"
    echo
    echo "recentchanges aka Developer buddy"
    echo
    exit
 elif [ "$1" = "--help" ] || [ "$1" = "-h" ] || [ "$1" = "help" ] ; then
-   echo "version 6.7"
+   echo "version 6.8"
    echo
    echo "recentchanges aka Developer buddy"
    echo
@@ -64,3 +64,4 @@ elif [ "$1" = "--help" ] || [ "$1" = "-h" ] || [ "$1" = "help" ] ; then
 fi
 exit 1
 }
+

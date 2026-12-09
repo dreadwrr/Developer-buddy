@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# pstsrg.py - Process and store logs in a SQLite database, encrypting the database       11/11/2026
+# pstsrg.py - Process and store logs in a SQLite database, encrypting the database       12/05/2026
 import base64
 import getpass
 import os
@@ -358,6 +358,7 @@ def parselog(file, table, checksum=None):
                     us = timestamp1
                     usec = to_int_or_none(us, "usec", line)
                     target = decode_link(filename, sym, timestamp2)
+                    lastmodified = None
                     count = 0
                     results.append((timestamp, filename, changetime, inode, accesstime, checks, entropy, mime, filesize, sym, onr, gpp, pmr, cam, target, lastmodified, count, usec))
 
@@ -408,7 +409,7 @@ def statparse(line, outputlist):
         outputlist.append((action, timestamp, changetime, filename))
 
 
-def hash_system_profile(checkMETHOD, turbo):
+def hash_system_profile(script_path, checkMETHOD, turbo):
 
     sys_results = []
 
@@ -420,7 +421,7 @@ def hash_system_profile(checkMETHOD, turbo):
     # stdin=subprocess.PIPE,
     # cwd=script_dir,
     proc = subprocess.Popen(
-        ["/usr/local/recent-changes/sysprofile", checkMETHOD, turbo],
+        [script_path + "/sysprofile", checkMETHOD, turbo],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True
@@ -598,7 +599,7 @@ def main():
         path, inode = create.rsplit("//|", 1)  # arg.rsplit
         created[path] = inode
     # end read in the array
-
+    # SORTCOMPLETE $COMPLETE $pydbpst $rout $checkSUM $checkMETHOD $cdiag $USR $email $mMODE $ANALYTICSECT $proteusSHIELD $compLVL $total_files
     xdata = sys.argv[1]   # data source
     complete = sys.argv[2]   # nsf
     dbtarget = sys.argv[3]   # the target
@@ -683,8 +684,8 @@ def main():
             # initial Sys profile
             if ps and checksum:
                 create_table(c, sys_table, ('timestamp', 'filename', 'changetime', 'checksum',), ['count INTEGER', 'mtime_us INTEGER'])
-
-                parsed_sys = hash_system_profile(checkMETHOD, turbo)
+                script_path = str(Path(__file__).resolve().parent)
+                parsed_sys = hash_system_profile(script_path, checkMETHOD, turbo)
 
                 if parsed_sys:
 
@@ -823,7 +824,8 @@ def main():
             with open(cerr, "a", encoding="utf-8") as f:
                 f.write(f'RESULT {ha_total_time} {logger_total_time} {unique_files}\n')
 
-            print("Hanly total time:", format(ha_total_time, ".3f"), "seconds", "logger:", format(logger_total_time, ".4f"), "seconds")
+            # see hanly python overhead
+            # print("Hanly total time:", format(ha_total_time, ".3f"), "seconds", "logger:", format(logger_total_time, ".4f"), "seconds")
     return res
 
 

@@ -1,4 +1,4 @@
-#! /usr/bin/env bash
+#!/usr/bin/env bash
 
 oldpid() {
 local res=0
@@ -34,7 +34,7 @@ if (( $3 > $2  )); then
             fi
         else
             log_date=$(date +"$fmt")
-            log_lineout "true" $4 "$log_date" "minspan failed to parse time invalid format unable to trim continuing"
+            log_lineout "true" $4 "minspan failed to parse time invalid format unable to trim continuing"  # "$log_date"
         fi
     fi
 elif (( $3 != 0 )); then
@@ -58,7 +58,7 @@ if [[ -n "$src" && -v create_pending["$src"] ]]; then
     unset 'mvfrm_pending[$cookie]'
     rm -- "$datadict/$key" 2>/dev/null
     res=$?
-    log_lineout $debug_log $debug_file "$log_date" "inotify MOVED_TO unusual src was in create_pending on move after created file. src: $src dest or file: $o"
+    log_lineout $debug_log $debug_file "inotify MOVED_TO unusual src was in create_pending on move after created file. src: $src dest or file: $o"  # "$log_date"
     if $res; then
         return 1
     else
@@ -79,11 +79,11 @@ elif [[ -v create_pending["$o"] ]]; then
 else
 
     # does it look like a creation event?
-    log_lineout $debug_log $debug_file "$log_date" "inotify MOVED_TO did not have a creation event checking if ctime >= mtime for file: $o"
-    [[ -z "$src" ]] && log_lineout $debug_log $debug_file "$log_date" "inotify MOVED_TO did not have a MOVED_FROM event: $o"
+    log_lineout $debug_log $debug_file "inotify MOVED_TO did not have a creation event checking if ctime >= mtime for file: $o"
+    [[ -z "$src" ]] && log_lineout $debug_log $debug_file "inotify MOVED_TO did not have a MOVED_FROM event: $o"
 
     if [[ "$c_time" < "$mod_time" ]] || [[ "$c_time" < "$STRTTIME" ]]; then
-        log_lineout $debug_log $debug_file "$log_date" "inotify MOVED_TO it was a regular move. skipping.. file: $o"
+        log_lineout $debug_log $debug_file "inotify MOVED_TO it was a regular move. skipping.. file: $o"
         return 0
 
     fi

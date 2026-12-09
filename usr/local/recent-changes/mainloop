@@ -1,5 +1,6 @@
 #!/bin/bash
-. /usr/local/recent-changes/rntchangesfunctions
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_PATH"/rntchangesfunctions
 
 fmt="%Y-%m-%d %H:%M:%S"
 prefix=mainloop1

@@ -1,5 +1,6 @@
 #!/bin/bash
-. /usr/local/recent-changes/rntchangesfunctions
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_PATH"/rntchangesfunctions
 
 atmp="$1"
 SORTCOMPLETE="$2"
@@ -18,3 +19,4 @@ fmt="%Y-%m-%d %H:%M:%S"
 # declare -a collisions=()
 #mapfile -t ref_lines < "$ofile"
 hablk "null" $TMPCOMPLETE $ofile
+

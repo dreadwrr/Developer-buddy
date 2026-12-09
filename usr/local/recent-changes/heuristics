@@ -1,5 +1,5 @@
 #!/bin/bash
-# 08/11/2025
+# 12/07/2026
 asz() {
 awk '
 {
@@ -63,9 +63,19 @@ ext() {
 #awk '{print $3}' logfile.txt | grep -oE '\.[^./ ]+$' | sort | uniq -c | sort -nr | head -3      only extensions
 awk '{
     # Extract quoted file path using regex
-    match($0, /"[^"]+"/, path_match)
-    path = path_match[0]
-    gsub(/"/, "", path)
+    
+    # only works with gawk
+    # match($0, /"[^"]+"/, path_match)
+    # path = path_match[0]
+    # gsub(/"/, "", path)
+    
+    # works with mawk and gawk
+    path = $0
+    sub(/^[^"]*"/, "", path)
+    sub(/".*$/, "", path)
+
+    # Skip duplicate filepaths ect
+    if (path == "" || seen[path]++) next
 
     # Extract filename from path
     n = split(path, parts, "/")
@@ -80,6 +90,17 @@ awk '{
 
     print ext
 }' $1 | sort | uniq -c | sort -nr | head -3
+echo
+}
+#top 5 mimetypes. None means the file couldnt be read at the time
+mimes() {
+awk '{
+    path = $0
+    sub(/^[^"]*"/, "", path)
+    sub(/".*$/, "", path)
+    if (path == "" || seen[path]++) next
+    if ($11 != "None") print $11
+}' $1 | sort | uniq -c | sort -nr | head -5
 echo
 }
 #Avg hour top or bottom of hour? time? of entire logs or statpst
@@ -160,21 +181,34 @@ hr() {
 }
 
 {
-echo "Top 5 files created (awk generated)"
+echo "Top 5 files (awk generated)"
 awk '
 {
-    # Split line by comma
-    n = split($0, fields, ",")
-
-    # Join fields from 3rd to end in case filepath contains commas
-    filepath = fields[3]
-    for (i = 4; i <= n; i++) filepath = filepath "," fields[i]
-
-    # Trim leading/trailing spaces
-    gsub(/^ +| +$/, "", filepath)
-
-    print filepath
+    # only works with gawk
+    # match($0, /"([^"]+)"/, arr)
+    # if (arr[1] != "") print arr[1]
+    # works with mawk and gawk
+    # Match quoted file path in the line
+    path = $0
+    sub(/^[^"]*"/, "", path)
+    sub(/".*$/, "", path)
+    if (path != "") print path
 }' "$1" | sort | uniq -c | sort -nr | head -n 5
+# other format csv
+#awk '
+#{
+#    # Split line by comma
+#    n = split($0, fields, ",")
+#
+#    # Join fields from 3rd to end in case filepath contains commas
+#    filepath = fields[3]
+#    for (i = 4; i <= n; i++) filepath = filepath "," fields[i]
+#
+#    # Trim leading/trailing spaces
+#    # gsub(/^ +| +$/, "", filepath)
+#
+#    print filepath
+#}' "$1" | sort | uniq -c | sort -nr | head -n 5
 
 # Session type
 #
@@ -246,8 +280,14 @@ awk -v RS="" -v max=7 '
 function process_snapshot(snapshot, i, lines, path, inode, rest, n, fields, pos) {
   n = split(snapshot, lines, "\n")
   for (i = 1; i <= n; i++) {
-    if (match(lines[i], /"([^"]+)"/, m)) {
-      path = m[1]
+    # Match quoted filename. only works with gawk
+    # if (match(lines[i], /"([^"]+)"/, m)) {
+    #     path = m[1]
+    # works with mawk and gawk
+    path = lines[i]
+    sub(/^[^"]*"/, "", path)
+    sub(/".*$/, "", path)
+    if (path != "") {
 
       # Split remainder of the line after quoted path
       rest = substr(lines[i], RSTART + RLENGTH)
@@ -283,3 +323,4 @@ END {
 }
 ' "$1" | sort -rn | head -7
 } >> $2 2>&1
+

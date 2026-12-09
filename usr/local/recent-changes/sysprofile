@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# take initial hash of key system files to put in database for system protection. 11/12/2026
+# take initial hash of key system files to put in database for system protection. 12/05/2026
 # takes two arguments the hash method and mode. there are also 3 optional arguments xzm, sym and exec.
 # xzm false would use EXTENSIONS and PATH to make the profile off / system root.
 # xzm true is the default xzm profile for porteus.
 #
 shopt -s nullglob
-#. /usr/share/porteus/porteus-functions
-#get_colors
-. /usr/local/recent-changes/rntchangesfunctions
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$SCRIPT_PATH"/rntchangesfunctions
 get_colors
 checkMETHOD="$1"
 md="$2"
@@ -18,11 +17,13 @@ F=( / )
 xzm="true"   # true default use the premade template instead of EXTENSIONS and PATHS
 sym="true"   # true default. sym and exec affect profile when xzm is false
 exec="false" # false default. setting to true would return less results or narrower profile
-# END CHANGEABLE
+
 # files to include in the sys index or profile. "" would means to include files with no extensions
-EXTENSIONS=("" ".sh" ".bash" ".zsh" ".py" ".pl" ".rb" ".lua" ".php" ".js" ".db" ".so" ".sqlite" ".sqlite3" ".mdb" ".desktop" ".service" ".socket" ".timer" ".mount" ".target" ".path" ".slice" ".gpg")  # 
+EXTENSIONS=("" ".sh" ".bash" ".zsh" ".py" ".pl" ".rb" ".lua" ".php" ".js" ".db" ".so" ".sqlite" ".sqlite3" ".mdb" ".desktop" ".service" ".socket" ".timer" ".mount" ".target" ".path" ".slice" ".gpg")
 # hash all in the following
-PATHS=("var/spool/cron")  # "usr/local/recent-changes" "etc" ...
+PATHS=("var/spool/cron")  # "usr/local/recent-changes" "etc"
+
+# END CHANGEABLE
 
 
 [[ "$3" != "" ]] && xzm="$3"
@@ -49,7 +50,6 @@ else
         F[0]+="/"
     fi
 fi
-echo  # <--
 for ((i=0; i<${#PATHS[@]}; i++)); do
     if [[ "${PATHS[i]}" == /* ]]; then
         echo "path ${PATHS[i]} must be relative, quitting."
@@ -100,7 +100,7 @@ if [[ "$xzm" = "false" ]]; then
 
     if ((${#args[@]})); then
         if [[ $no_extension = "true" ]]; then
-            MATCH+=( -o \( "${args[@]:1}" \) )
+            MATCH+=( "${args[@]}" )
         else
             MATCH+=( "${args[@]:1}" )
         fi
@@ -172,7 +172,7 @@ else
     comm -z -23 $systemf $xdata3 > $xdata # all other files not hashed
 fi
 
-## hash the selected files and convert
+# hash the selected files and convert
 x=$(tr -cd '\0' < $xdata3 | wc -c)
 (( x == 0 )) && echo "there were no files found exitting" && exit 1
 # y=5000 ; max_jobs=1
@@ -180,12 +180,12 @@ if [ "$md" == "mc" ]; then
     cores=$( nproc 2>/dev/null || echo 1)
     max_jobs=$(( cores > 16 ? 16 : cores ))
     y=$(( (x + max_jobs - 1) / max_jobs ))
-    xargs -0 -n "$y" -P "$max_jobs" /usr/local/recent-changes/profileloop $atmp $SORTCOMPLETE "null" "true" $checkMETHOD $debug_log $debug_file < $xdata3  # "batch1"
+    xargs -0 -n "$y" -P "$max_jobs" "$SCRIPT_PATH"/profileloop $atmp $SORTCOMPLETE "/dev/null" "true" $xzm $checkMETHOD $debug_log $debug_file < $xdata3  # "batch1"
     # isoutput "mainloop1*" $SORTCOMPLETE  # if interleaving
 else
     get_hashmethod "sysprofile"
     while IFS= read -r -d '' p ; do
-        rblk "$p" $SORTCOMPLETE "/dev/null" "true" $debug_log $debug_file
+        rblk "$p" $SORTCOMPLETE "/dev/null" "true" $xzm $debug_log $debug_file
     done < $xdata3
 fi
 #remaining dont hash but convert
@@ -194,11 +194,11 @@ x=$(tr -cd '\0' < $xdata | wc -c)
 if (( x > 0 )); then
     if [ "$md" == "mc" ]; then
         y=$(( (x + max_jobs - 1) / max_jobs ))
-        xargs -0 -n "$y" -P "$max_jobs" /usr/local/recent-changes/profileloop $atmp $SORTCOMPLETE "null" "false" $checkMETHOD $debug_log $debug_file < $xdata  # "batch2"
+        xargs -0 -n "$y" -P "$max_jobs" "$SCRIPT_PATH"/profileloop $atmp $SORTCOMPLETE "/dev/null" "false" $xzm $checkMETHOD $debug_log $debug_file < $xdata  # "batch2"
         # isoutput "mainloop3*" $SORTCOMPLETE  # if interleaving
     else
         while IFS= read -r -d '' p ; do
-            rblk "$p" $SORTCOMPLETE "/dev/null" "false" $debug_log $debug_file
+            rblk "$p" $SORTCOMPLETE "/dev/null" "false" $xzm $debug_log $debug_file
         done < $xdata
     fi
 fi

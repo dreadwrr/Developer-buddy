@@ -1,4 +1,3 @@
-import csv
 import fnmatch
 import hashlib
 import os
@@ -23,7 +22,7 @@ cache_clear = [
 ]
 
 
-# filter hits to reset on db cache clear. copy literal items from /usr/local/recent-changes/filter.py to reset to 0
+# reset filter hits on db cache clear. copy anything after "sed -i '/ and before /d' from /usr/local/recent-changes/filter to reset to 0
 flth_literal_patterns = [
     r"""\/home\/'"${2}"'\/Downloads\/rntfiles""",
     r"\.cache",
@@ -32,8 +31,8 @@ flth_literal_patterns = [
     r"\/var\/cache"
 ]
 
+# r"/\/home\/'""${2}""'\/Downloads\/rntfiles"  # this also works but gets IDE warnings
 
-# r"/\/home\/'""${2}""'\/Downloads\/rntfiles"  # this also works but gets ide warnings
 
 CYAN = "\033[36m"
 RED = "\033[31m"
@@ -48,21 +47,47 @@ def get_delete_patterns(usr):  # db cache clr
 
 
 def reset_csvliteral(csv_file):
-
+    '''
+        moved python tkinter clear filter hits here from clearcache bash script.
+        commented out below function as  it couldnt parse flth.csv '''
     patterns_to_reset = flth_literal_patterns
+    is_diff = False
     try:
-        with open(csv_file, newline='') as f:
-            reader = csv.reader(f)
-            rows = list(reader)
-        for row in rows[1:]:
-            if any(pattern in row for pattern in patterns_to_reset):
-                row[1] = '0'
-        with open(csv_file, 'w', newline='') as f:
-            writer = csv.writer(f)
-            writer.writerows(rows)
+        with open(csv_file, 'r') as f:
+            lines = f.readlines()
+
+        for i in range(1, len(lines)):
+            if not lines[i].strip():
+                continue
+            entry, hits = lines[i].rstrip('\n').rsplit(',', 1)
+            if any(pattern in entry for pattern in patterns_to_reset):
+                if hits != '0':
+                    is_diff = True
+                    lines[i] = f"{entry},0\n"
+
+        with open(csv_file, 'w') as f:
+            f.writelines(lines)
+
     except (FileNotFoundError, PermissionError):
         print(f"nfs permission error on {csv_file} reset_csvliteral.")
-        pass
+    return is_diff
+
+
+# import csv
+# def reset_csvliteral(csv_file):
+#     patterns_to_reset = flth_literal_patterns
+#     try:
+#         with open(csv_file, newline='') as f:
+#             reader = csv.reader(f)
+#             rows = list(reader)
+#         for row in rows[1:]:
+#             if any(pattern in row[0] for pattern in patterns_to_reset):
+#                 row[1] = '0'
+#         with open(csv_file, 'w', newline='') as f:
+#             writer = csv.writer(f)
+#             writer.writerows(rows)
+#     except (FileNotFoundError, PermissionError):
+#         print(f"nfs permission error on {csv_file} reset_csvliteral.")
 
 
 def collision_check(xdata, modified, cerr, sys_tables, c, ps):
@@ -605,11 +630,11 @@ def removefile(fpath):
     return False
 
 
-def update_config(config_file, setting_name, old_value, quiet=False):
+def update_config(script_path, config_file, setting_name, old_value, quiet=False):
 
-    script_path = "/usr/local/recent-changes/updateconfig.sh"
+    script = script_path + "/updateconfig.sh"
     cmd = [
-        script_path,
+        script,
         str(config_file),
         setting_name,
         old_value
@@ -620,7 +645,7 @@ def update_config(config_file, setting_name, old_value, quiet=False):
             print(result)
     else:
         print(result)
-        print(f'Bash script failed {script_path}. error code: {result.returncode}')
+        print(f'Bash script failed {script}. error code: {result.returncode}')
 
 
 def convert_mime_to_int(xdata: tuple, mime_hashmap: dict, id_to_mime: dict, next_mime_id: int = None, new_mime_rows: list | None = None, ) -> tuple[list, list, int]:

@@ -1,3 +1,5 @@
 #!/bin/bash
-#      recentchanges search        filtered     recentchanges v6.7    08/01/2025
-/opt/developerbuddy/recentchanges "$@" "inv"
+#      recentchanges search        filtered     recentchanges v6.8    12/07/2026
+CONFIG_FILE="/opt/developerbuddy/recentchanges" ; [[ ! -f "$CONFIG_FILE" ]] && { echo missing config file set CONFIG_FILE= in "$SCRIPT_PATH"/filteredsearch ; exit 1 ; }
+"$CONFIG_FILE" "$@" "inv"  # /opt/developerbuddy/recentchanges
+
