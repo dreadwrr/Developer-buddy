@@ -10,9 +10,9 @@ SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 get_colors
 checkMETHOD="$1"
 md="$2"
-# CHANGEABLE
-
 F=( / )
+
+# CHANGEABLE
 
 xzm="true"   # true default use the premade template instead of EXTENSIONS and PATHS
 sym="true"   # true default. sym and exec affect profile when xzm is false

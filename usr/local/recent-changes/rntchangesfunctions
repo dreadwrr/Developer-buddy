@@ -808,7 +808,7 @@ fi
 end=$(date +%s.%N)
 ha_total_time=$(awk "BEGIN {print $end - $start}")   # ha time
 
-if [[ "$checkSUM" = "true" && "$cdiag" = "true" && "$is_sum" = "true" ]]; then
+if [[ "$checkSUM" = "true" && "$cdiag" = "true" && "$checkMETHOD" == md5* ]]; then
     collision
 fi
 # if the file wasnt in storage its first seen. check for created copy or downloads (change as modified or casmod)
@@ -947,12 +947,12 @@ mail=${mail//\"/}
 # [ -z "$log" ] && log="$logpst" ; [ -z "$stat" ] && stat="$statpst" ; [ -z "$db" ] && db="$pydbpst" ; [ -z "$cache" ] && cache="$ctimecache"
 }
 inclusions() {
-# local results=${LCLMODULENAME:0:3}
 local c=$1		;	local fp
+# local results=${LCLMODULENAME:0:3}
 # sed -i '/\/usr\/local\/recent-changes\/flth\.csv/d' $c  # sed -i '/\/tmp/\/rnt/d' $2
 sed -i '/\/home\/'"${USR}"'\/Downloads\/'"${LCLMODULENAME}x"'/d' $c
-fp=$( ap_enc "$file_path" | fixbre)  # escape so doesnt break regular expression
-if [ "$flsrh" == "true" ]; then sed -i "\|$fp|d" $c ; fi
+# escape so doesnt break sed
+if [ "$flsrh" == "true" ]; then fp=$( ap_enc "$file_path" | fixbre) ; sed -i "\|$fp|d" $c ; fi
 for var in flth logpst statpst pydbpst ctimecache datadict; do gp="${!var}" ; sed -i "\|$gp|d" $c ; done
 }
 clearlogs() {
@@ -1032,9 +1032,9 @@ if [ "$search" == "false" ]; then
     fi
 fi
 if [ "$syschg" == "true" ]; then
-    if [ "$flsrh" = "true" ]; then
+    if [ "$flsrh" == "true" ]; then
         cyan "All files newer than $filename in $dirSRC"
-    elif [ "$5" = "filtered" ]; then
+    elif [ "$argf" == "filtered" ]; then
         cyan "All new filtered files are listed in $dirSRC"
     else
         cyan "All new system files are listed in $dirSRC"
@@ -1131,10 +1131,10 @@ output_results() {
 isdiff() {
 if [ -s "$1" ]; then
     diffrlt="true"
-    CDATE=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}')
-    if [ "$flsrh" == "false" ]; then awk -v tme="$CDATE" '{ ts = $1 " " $2; if (ts >= tme) print }' "$difffile" > $3 ; else cat "$difffile" > $3; fi  # awk -v tme="$CDATE" '$0 >= tme' "$difffile" > $3
+    # CDATE=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}')
+    if [ "$flsrh" == "false" ]; then awk -v tme="$SRTTIME" '{ ts = $1 " " $2; if (ts >= tme) print }' "$difffile" > $3 ; else cat "$difffile" > $3; fi  # awk -v tme="$CDATE" '$0 >= tme' "$difffile" > $3
     echo >> "$difffile"
-    while IFS="" read -r p || [ -n "$p" ]; do cFILE="$( echo "$p" | cut -d " " -f3-)" ; cFILE="$( ap_to_escf "$cFILE")" ; dt="$( echo "$p" | cut -d " " -f1,2)" ; grep -Fqs "$cFILE" $2 && echo "Modified" "$dt" "$cFILE" >> $ABSENT || { echo "Deleted " "$dt" "$cFILE" >> $ABSENT ;  echo "Deleted" "$dt $dt" "$cFILE" >> $rout ; } ; done < $3
+    while IFS="" read -r p || [ -n "$p" ]; do cFILE="$( echo "$p" | cut -d " " -f3-)" ; dt="$( echo "$p" | cut -d " " -f1,2)" ; grep -Fqs "$cFILE" $2 && echo "Modified" "$dt" "$cFILE" >> $ABSENT || { echo "Deleted " "$dt" "$cFILE" >> $ABSENT ;  echo "Deleted" "$dt $dt" "$cFILE" >> $rout ; } ; done < $3
     test -f $ABSENT  && { echo Applicable to your search ; cat $ABSENT ; } >> "$1" || { echo "None of above is applicable to search. It is the previous search"; } >> "$1"
 else
     samerlt="true" # test -e "$1" && rm "$1"
@@ -1385,9 +1385,10 @@ float_gt() {
 }
 strup() { "$SCRIPT_PATH"/start_inotify "$log_file" $LCLMODULENAME "$CACHE_F" "$INOTIFY_CACHE" "$INOTIFY_PID_FILE" "$INOTIFY_DEBUG_FILE" "$cdir" "$datadict" "$LOCKFILE" $CSZE "$checkMETHOD" $_time $min_span ; }
 init_recentchanges() {
-local ino sz path meta checksum timestamp e
+local ino sz path meta checksum timestamp
 # local s rng CDATE bulk
 local killed="false"
+local e=$( basename "$SCRIPT_PATH")  # 'recent-changes/inotify'
 if [ "$checkSUM" == "true" ] && [ "$xRC" == "true" ]; then
     # exec 200>"$LOCKFILE"
     # flock -x 200
@@ -1430,7 +1431,7 @@ if [ "$checkSUM" == "true" ] && [ "$xRC" == "true" ]; then
         done < "$INOTIFY_CACHE" >> "$CACHE_F"
         : > "$INOTIFY_CACHE"
     fi
-    e=$( basename "$SCRIPT_PATH")  # 'recent-changes/inotify'
+
     if pgrep -af "$e/inotify" > /dev/null; then
 
         if pkill -f 'inotifywait.*-e create -e moved_to -e moved_from --format %e\|%c\|%w%f%0'; then  # 12/08/2026 added \| to |
@@ -1496,7 +1497,8 @@ if [ "$STATPST" == "true" ]; then
                     rm $logpst
                     STATPST="true"
                 fi
-            elif [ $(( sz / 1048576 )) -ge $compLVL ]; then
+            fi
+            if [ $(( sz / 1048576 )) -ge $compLVL ]; then
                 nc="true"
             elif [ $sz -eq 0 ]; then
                 STATPST="false"

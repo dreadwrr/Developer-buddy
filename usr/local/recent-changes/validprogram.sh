@@ -91,13 +91,16 @@ local s				;	local f
 local ENDTM		;	local RANGE
 local PRD			;	local ST
 local FN
-SRTTIME=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}')
-s=$(date -d "$SRTTIME" "+%s")
-RANGE=$(( s + argone ))
-if [ "$THETIME" == "noarguser" ]; then
-    RANGE=$(( s + 300 ))
-fi
-PRD=$(date -d "@$RANGE" +'%Y-%m-%d %H:%M:%S')
+[[ -z "$SRTTIME" || -z "$RANGE" ]] && echo "RANGE $RANGE or SRTTIME $SRTTIME is null" && return 1
+# repeat from recentchanges SRTTIME RANGE PRD should already be set and can be used
+# SRTTIME=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}')
+# s=$(date -d "$SRTTIME" "+%s")
+# RANGE=$(( s + argone ))
+# if [ "$THETIME" == "noarguser" ]; then
+#     RANGE=$(( s + 300 ))
+# fi
+# PRD=$(date -d "@$RANGE" +'%Y-%m-%d %H:%M:%S')
+
 FINTIME=$( awk -F" " -v tme="$PRD" '{ ts = $1 " " $2; if (ts <= tme) print }' $SORTCOMPLETE | sort -sr | head -n 1 | awk -F ' ' '{print $1 " " $2}')  # $( awk -F" " -v tme="$PRD" '$0 < tme' $SORTCOMPLETE | sort -sr | head -n 1 | awk -F ' ' '{print $1 " " $2}') # original
 f=$(date -d "$FINTIME" "+%s")
 DIFFTIME=$(( f - s ))
@@ -107,7 +110,7 @@ ST=$( head -n1 $1 | awk '{print $2}') ; sSRC=$( date -d "$ST" "+%s")
 eSRC=$(( f - sSRC ))
 srcE=$(date -d "@$eSRC" -u +'%H:%M:%S')
 if [ "$DIFFTIME" == "0" ]; then ENDTM=$ENDTM" file(s) created at: "$SRTTIME ; fi
-{ echo ; echo ; }>> $2
+{ echo ; echo ; } >> $2
 if [ "$THETIME" == "noarguser" ]; then echo "Specified: "$argone "minutes" >> $2 ; else echo "Specified: "$argone "seconds" >> $2 ; fi
 { echo ; echo "Batch analysis and stats:"; } >> $2
 echo -e $ST" Start" >> $2
