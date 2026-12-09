@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #   Analytics porteus
-#   recentchanges. Developer buddy      make xzm     11/18/2026  v6.7
-# entry point for recentchanges.
+#   recentchanges. Developer buddy      12/07/2026  v6.8
+#   entry point for recentchanges.
 #
 #   recentchanges. aka Developer buddy      recentchanges / recentchanges search
 #   Provide ease of pattern finding ie what files to block we can do this a number of ways
@@ -23,60 +23,58 @@
 #           1. The search is unfiltered and a filesearch is filtered.
 #           2. `rnt search` is a shortcut and inverses the results. For search it will filter the results instead of being unfiltered. For a file search it removes the filter instead as its normally filtered.
 #
-# Old searches can be grabbed from /Downloads, /tmp or /tmp/{MODULENAME}_MDY_*. the limit is set by archivesrh. This is for convenience if there is no previous search it displays the
-# old search for specified search criteria. If filtered is used all searches are stored before applying the filter so all data is captured
+# Old searches can be grabbed from /Downloads, /tmp or from /tmp/${MODULENAME}_MDY_* if one is missing. the limit is set by archivesrh. This is for convenience if there is no previous
+# search it displays the old search for specified search criteria. If filtered is used all searches are stored before applying the filter so all data is captured
 #
 #  Also borrowed script features from various scripts on porteus forums
 # working off of base save-changes script by
 # Author: Brokenman <brokenman@porteus.org>
 # Author: fanthom <fanthom@porteus.org>
-#. /usr/share/porteus/porteus-functions
-#get_colors
-. /usr/local/recent-changes/versionquery
-. /usr/local/recent-changes/validprogram.sh
-. /usr/local/recent-changes/rntchangesfunctions
+SCRIPT_PATH="/usr/local/recent-changes"
+. "$SCRIPT_PATH"/versionquery
+. "$SCRIPT_PATH"/validprogram.sh
+. "$SCRIPT_PATH"/rntchangesfunctions
 get_colors
-# If not wanting xed or featherpad to open set dspEDITOR to false
-# CHANGEABLE
 
-export backend="database" # default normal    bash 2 gpg and queries text based stable tested
+# CHANGEABLE
+# app gpg files
+localfiles "$SCRIPT_PATH" ; [[ "${BASH_SOURCE[0]}" != "$0" ]] && return 0
+# If not wanting xed or featherpad to open set dspEDITOR to false
+
+backend="database" # default normal    bash 2 gpg and queries text based stable tested
                                             # database   binary database faster queries 1 gpg and python (easier ha)
 
-export email="john.doe@email.com" # default for asymmetrical gpg auth for STATPST
-                                                        # asks for paraphrase and caches for 15 minutes
-                                                        # leave default
+email="john.doe@email.com" # default for asymmetrical gpg auth for STATPST. asks for paraphrase and caches for 15 minutes leave default
 
-export logSIZE=50 # default 50mb for persistent storage pst
+logSIZE=50 # default 50mb for persistent storage pst
 
-export logCT=300 # Max searches to store in pst storage before removing one
+logCT=300 # Max searches to store in pst storage before removing one
 
-export logPRF="del" # del delete and stop    what to do on max logSIZE
-                                # stop leave in place
-                                # rfh refresh clear and log again
+logPRF="del" # del delete and stop    what to do on max logSIZE
+                     # stop leave in place
+                     # rfh refresh clear and log again
 
 
-export compLVL=200  # default 200mb to disable compression on gpg size
+compLVL=200  # default 200mb to disable compression on gpg size
 
-export tmpSRHS=7 # Default 7 store most recent searches in /tmp try 30 and then run recentchanges query with STATPST false
+tmpSRHS=7 # Default 7 store most recent searches in /tmp try 30 and then run recentchanges query with STATPST false
                                 # for hybrid analysis in diff file
                                  # also queries ie recentchanges query stats
 
 #Search
-export drive="/"            # / system root.
+# for porteus /mnt/live/memory/changes can be used to shift the search target with paths being saved as /
+drive="/"            # / system root.
                                     # /mnt/live/memory/changes
-                                    
-export mMODE="mc"        # default. regular search
+
+mMODE="mc"        # default     regular search
                                         # mc      turbo mode run the search in parallel or multiple cores.
 
 
 export ANALYTICS="false" # store recent searches in /tmp       default false
                                         # gives hybrid analysis in diff file more files to compare no overhead as only checks modified
                                         # makes more sense to work off of /tmp than to decrypt everytime
-                                        # for that reason you can choose /tmp or STATPST or both and recentchanges query
+                                        # for that reason you can choose /tmp or STATPST and recentchanges query
                                         # if you want your searches to be encrypted just use STATPST
-
-                                        # if you start decrypting here searching there running post ops and everything else its a bad idea
-                                        # for that reason I put protections in place for POSTOP
 
                                         # useful for quickly checking system filess
                                         # not as secure but still owned by root in /tmp but its temporary anyway and can be turned off
@@ -85,11 +83,11 @@ export STATPST="true" # persistent storage searches encrypted in /usr/local/rece
                                     # Only overhead is gpg compression set compression to off. At large size speeds can increase by as much as 50%.
                                     # if you prefer security turn ANALYTICS false and use this
 
-export xRC="false"    # false - default. run inotifywait to look for new files in /changes.
+xRC="false"    # false - default. run inotifywait to look for new files in /changes.
                                     # if automation fails it doesnt effect the results as the purpose to to make file_creation_log and cache files over 1MB for ctimecache.gpg
                                     # With this setting If true can reduce process overhead as larger created files or downloads the results are already there
-export _time=3600   # default xRC searches for 1 hour before closing. default is to clear file_creation_log
-export min_span=3600  # set above _time to increase capacity. 0 would leave the log untouched
+_time=3600   # default xRC searches for 1 hour before closing. default is to clear file_creation_log
+min_span=3600  # set above _time to increase capacity. 0 would leave the log untouched
 
 archivesrh=5                    # How many old searches to save that can then be grabbed by recentchanges search and recentchanges for comparisons in diff file
 #Analytics
@@ -98,68 +96,64 @@ export ANALYTICSECT="true" # provides more feedback
                                             # we dont want too much output on the terminal just a slight bit more
                                             # others stats
 
-export FEEDBACK="true"  # include find output in terminal as well ie scrolling terminal look
+FEEDBACK="true"  # include find output in terminal as well ie scrolling terminal look
 
 #Display
-export dspEDITOR="gedit" # false.  default dont display text editor. launch text editor? look in path then /usr/bin or check if gnome
+dspEDITOR="gedit" # false.  default dont display text editor. launch text editor? look in path then /usr/bin or check if gnome
                                         # featherpad
                                         # xed
                                         # gedit
-export dspPATH=""       # specify absolute directory as a fallback
+dspPATH=""       # specify absolute directory as a fallback
                                    # "/usr/bin/somebinary"
 # optional theme packages are supported for query. precedence is ttkbootstrap, sv-ttk then ttkazure or forest
 
-export BOOTSTRAPTHEME="darkly"  # default theme to use for ttkbootstrap
+BOOTSTRAPTHEME="darkly"  # default theme to use for ttkbootstrap
 
-export defaultTHEME="dark"  # dark - default for sv azure ect
+defaultTHEME="dark"  # dark - default for sv azure ect
                                              # light
 
 ## Diagnostics
 # slower useful if you want to check deeper level of stats
-export checkSUM="true"    # compare file checksums for slight changes
+checkSUM="true"    # compare file checksums for slight changes
                                          # slower useful if you want to check deeper level of stats
-export checkMETHOD="md5ent"  # md5sum
-                                                # md5ent - include entropy
-                                                # b2sum - blake2 256 (note hash collision checks will be turned off)
-                                                # b2ent - include entropy - blake2 256 (note hash collision checks will be turned off)
+checkMETHOD="md5ent"  # md5sum
+                                        # md5ent - include entropy
+                                        # b2sum - blake2 256 (note hash collision checks will be turned off)
+                                        # b2ent - include entropy - blake2 256 (note hash collision checks will be turned off)
 
-export cdiag="true"       #  check for hash collisions
-export supbrwr="true"   # supress cache warnings on terminal from known browsers? Mozilla... ect list top of rntfuncions
-export suppress="false"  # ..      all cdiag output to terminal except critical events
+cdiag="true"       #  check for md5 hash collisions
+supbrwr="true"   # supress cache warnings on terminal from known browsers? Mozilla... ect list top of rntchangesfunctions
+suppress="false"  # ..      all cdiag output to terminal except critical events
 
 
-export POSTOP="false" # Diagnostics. Create file doctrine. Runs post search operation that can only be done at this time as search is relevant
+POSTOP="false" # Diagnostics. Create file doctrine. Runs post search operation that can only be done at this time as search is relevant
                                     # more overhead so recommend off unless one off. output /Downloads
                                     #
-                                    # if it is run again and a file is still there it will not run the POSTOP and the script will set POSTOP to false to itself
+                                    # if you start decrypting here searching there running post ops and everything else its a bad idea. originally if
+                                    # POSTOP is ran again and a file is still there it will not run the POSTOP and the script will set POSTOP to
+                                    # false to itself
 
-export proteusSHIELD="false"    # take initial hash of base modules 001-core.. ect database mode
+proteusSHIELD="false"    # take initial hash of base modules 001-core.. ect database mode
 ## End Diagnostics
 
-#this script
-cmode="gzip"                   # default nothing. uses gzip compression level balanced. This is for recentchanges .xzm and SRC tag
+#this script. SRC options
+cmode="gzip"                   # gzip        default uses  compression level balanced for SRC tag
                                            # xz        best compression
                                            # zstd     faster bootup
-                                            # lzo      faster bootup
+                                           # lzo      faster bootup
 
-#SRC options
+
 xzmname="Application$$" # What to name .xzm when using SRC and create the .xzm automatically without selecting or entering a name. mutually depedent on autooutput
 autooutput="false"
-# end SRC options
-# end this script
+# end this script. SRC options
 
 export MODULENAME="rntfiles"    # prefix for search result file
-export logpst="/usr/local/recent-changes/logs.gpg"
-export statpst="/usr/local/recent-changes/stats.gpg"
-export pydbpst="/usr/local/recent-changes/recent.gpg"
-export ctimecache="/usr/local/recent-changes/ctimecache.gpg"
-export flth="/usr/local/recent-changes/flth.csv"
 
 
 # END CHANGEABLE
 
 [[ "$mMODE" != "default" ]] && [[ "$mMODE" != "mc" ]] && echo incorrect mMODE && exit
-[[ "$STATPST" = "true" ]] && [[ "$ANALYTICS" = "true" ]] && { echo With STATPST cant run with ANALYTICS. for security reasons as its stored in gpg. ; echo you can modify to run both if wanted. ; } && exit
+[[ "$STATPST" = "true" ]] && [[ "$ANALYTICS" = "true" ]] && { echo With STATPST cant run with ANALYTICS. for security reasons as its stored in gpg. ; } && exit
 [[ "$STATPST" = "false" ]] && [[ "$ANALYTICS" = "false" ]] && { echo STATPST or ANALYTICS not set select in recentchanges ; exit ; }
 [[ "$STATPST" = "false" ]] && [[ "$backend" = "database" ]] && echo cant run database with ANALYTICS. && exit
 if [ "$1" = "-v" ]; then get_vrn $1 ; elif [ "$1" = "--help" ] || [ "$1" = "-h" ] || [ "$1" = "help" ] || [ "$1" = "-help" ]; then get_vrn $1; fi  # If inquery tag no need to call root. pass to other function and exit.
@@ -167,7 +161,6 @@ if [ "$1" = "-v" ]; then get_vrn $1 ; elif [ "$1" = "--help" ] || [ "$1" = "-h" 
 
 if (( EUID != 0 )); then
     USR="$(id -un)"
-    echo one
     echo "Please enter your root password below"
     # sudo -k  # clears credentials for regular sudo commands
     # sudo env -i DISPLAY="$DISPLAY" bash -c '"$0" "$@"' "$0" "$1" "$2" "$3" "$USR" "$PWD"  # too little env
@@ -220,7 +213,7 @@ if [ -z "$argf" ]; then argf="bnk"; fi #Default
 
 if [ "$1" == "reset" ]; then
     if [ "$STATPST" == "true" ]; then
-        python3 /usr/local/recent-changes/pstsrg.py "$0" "$pydbpst" "root" $email $mMODE $compLVL $checkSUM $checkMETHOD "true" "$logpst" "$statpst" "$ctimecache"
+        python3 "$SCRIPT_PATH"/pstsrg.py "/opt/developerbuddy/recentchanges" "$pydbpst" "root" $email $mMODE $compLVL $checkSUM $checkMETHOD "true" "$logpst" "$statpst" "$ctimecache"
         ret=$?
         [[ $ret -eq 0 ]] && { remove_gpg ; exit 7 ; }
         exit 1
@@ -230,10 +223,10 @@ if [ "$1" == "reset" ]; then
 elif [ "$1" == "query" ]; then
     if [ "$backend" == "default" ]; then  
         [[ -z $2 ]] && THETIME="noarguser" || THETIME=$2
-        /usr/local/recent-changes/query $THETIME $USR "$passdir"
+        "$SCRIPT_PATH"/query $THETIME $USR "$passdir"
         exit 7
     else 
-        python3 /usr/local/recent-changes/query.py "$0" $pydbpst $USR $email $mMODE $compLVL $checkSUM $checkMETHOD $BOOTSTRAPTHEME $defaultTHEME
+        python3 "$SCRIPT_PATH"/query.py "/opt/developerbuddy/recentchanges" "$SCRIPT_PATH" "$pydbpst" $USR $email $mMODE $compLVL $checkSUM $checkMETHOD $BOOTSTRAPTHEME $defaultTHEME
         exit 7
     fi
 fi
@@ -243,27 +236,26 @@ fi
 # $atmp  secondary tmp files from upgrade
 # $atmpwork   multiprocessing tmp files so not messy
 # $atmp$workdir   restricted decrypted pst file for ha. & ha multiprocessing related files
-workdir=/hablk															;	workfld=/fsearch$$
-tmp=/tmp/work$$														;	chxzm=/$MODULENAME.xzm
-ABSENT=$tmp/tmp_absent.txt									;	atmp=/tmp/atmp$$ 
-UPDATE=$tmp/save.transferlog.tmp							;	rout=$atmp/routput.tmp
-RECENT=$tmp/list_recentchanges_filtered.txt				;	xdata=/logs_stats.log # dcryp log file
-RECENTAPP=$tmp/list_recentapp_filtered.txt				;	xdata2=/logs.log.log
-COMPLETE=$tmp/list_complete.txt								;	xdata3=$atmp$workdir/temp_log.log
-TMPOUTPUT=$tmp/list_tmp_sorted.txt 						;	tfile=$atmp$xdata
-TMPCOMPLETE=$tmp/tmp_complete.txt						;	tfile2=$atmp$xdata2
-RSYNCEXCL=$tmp/list_filesexclude.txt						;	tout=$atmp/toutput.tmp
-TMPOPT=$tmp/tmp_holding										;	toutnul=$atmp/toutputnul.tmp
-REJECTLOG=$tmp/list_rejectsrc.txt								;	xopt=/mnt/live/tmp # spare tmp dir
-FOLDERLOG=$tmp/save.totalfolders.tmp					;	log_file=/tmp/file_creation_log.txt
-SORTCOMPLETE=$tmp/list_complete_sorted.txt			;	LCLMODULENAME=${chxzm:1:8}
-RECENTNUL=$tmp/list_recentchanges_filterednul.txt	;	USRDIR=/home/$USR/Downloads
-SVFOLDERS=$tmp/save.rncfoldersmanifest.tmp			;	SVFILES=$tmp/save.rncfilesmanifest.tmp
-
-cdir=/tmp/dbctimecache/											;	cerr=/tmp/cerr  # priority
-datadict="${cdir}datadict"										;	slog=/tmp/scr  # feedback
-secondary=()															;	arrreject=()
-arrfiles=()																	;	TAIL=()
+workdir=/hablk																;	workfld=/fsearch$$
+tmp=/tmp/work$$															;	chxzm=/$MODULENAME.xzm
+ABSENT=$tmp/tmp_absent.txt										;	atmp=/tmp/atmp$$ 
+UPDATE=$tmp/save.transferlog.tmp								;	rout=$atmp/routput.tmp
+RECENT=$tmp/list_recentchanges_filtered.txt					;	xdata=/logs_stats.log # dcryp log file
+RECENTAPP=$tmp/list_recentapp_filtered.txt					;	xdata2=/logs.log.log
+COMPLETE=$tmp/list_complete.txt									;	xdata3=$atmp$workdir/temp_log.log
+TMPOUTPUT=$tmp/list_tmp_sorted.txt							;	tfile=$atmp$xdata
+TMPCOMPLETE=$tmp/tmp_complete.txt							;	tfile2=$atmp$xdata2
+RSYNCEXCL=$tmp/list_filesexclude.txt							;	tout=$atmp/toutput.tmp
+TMPOPT=$tmp/tmp_holding											;	toutnul=$atmp/toutputnul.tmp
+REJECTLOG=$tmp/list_rejectsrc.txt									;	xopt=/mnt/live/tmp # spare tmp dir
+FOLDERLOG=$tmp/save.totalfolders.tmp						;	log_file=/tmp/file_creation_log.txt
+SORTCOMPLETE=$tmp/list_complete_sorted.txt				;	LCLMODULENAME=${chxzm:1:8}
+RECENTNUL=$tmp/list_recentchanges_filterednul.txt		;	USRDIR=/home/$USR/Downloads
+SVFOLDERS=$tmp/save.rncfoldersmanifest.tmp				;	SVFILES=$tmp/save.rncfilesmanifest.tmp
+cdir=/tmp/dbctimecache/												;	cerr=/tmp/cerr  # priority
+datadict="${cdir}datadict"											;	slog=/tmp/scr  # feedback
+secondary=()																;	arrreject=()
+arrfiles=()																		;	TAIL=()
 
 declare -A recent  # this search SORTCOMPLETE
 declare -A ref_map  # bash default mode. logs stored or original SORTCOMPLETE. past searches
@@ -279,34 +271,32 @@ LOCKFILE=/tmp/pblk.lock
 BRAND=$(date +"MDY_%m-%d-%y-TIME_%R" | tr ':' '_')
 FLBRAND=$(date +"MDY_%m-%d-%y-TIME_%R_%S" | tr ':' '_')
 
-STRTTIME=$(date +%s.%N)
-
 file_path=""  # for flsrh inclusion to not list the file itself
-SRCDIR=""															;	csm=""
-dirSRC=""															;	OLDSORTED=""
+SRCDIR=""													;	csm=""
+dirSRC=""													;	OLDSORTED=""
 
-ha_total_time=""												;	logger_total_time=""
-lifetime_total=""												;	lifetime_time=""
-total_files=0														;   total_time=0	
-cores=0															;	max_jobs=0
+ha_total_time=""										;	logger_total_time=""
+lifetime_total=""										;	lifetime_time=""
+total_files=0												;   total_time=0	
+cores=0													;	max_jobs=0
 
-astring=""															;	search_string=""
-deltadiff=""														;	search_time=0
+astring=""													;	search_string=""
+deltadiff=""												;	search_time=0
 
 CSZE=$(( 1024 * 1024 ))  # cache anything over 1 MB
 
-diffrlt="false"													;	pstc="false"
-nodiff="false"													;	samerlt="false"
-syschg="false"													;	validrlt="false"
-approval="true"												;	nc="false"
-csum="false"													;	valid_data="true"
+diffrlt="false"											;	pstc="false"
+nodiff="false"											;	samerlt="false"
+syschg="false"											;	validrlt="false"
+approval="true"										;	nc="false"
+csum="false"											;	valid_data="true"
 isporteus="false"
 
 search="false"
 filtered="false"
 flsrh="false"
 
-[[ ! -d $ch ]] && drive="/" || if ! grep -Eiq "Artix|Porteus" /etc/os-release; then [[ "$drive" != "/" ]] && { drive="/" ; echo "not porteus defaulting to $drive" ; } ; else isporteus="true" ; [[ "$drive" != "/" ]] && TAIL+=(! -name '.wh.*') ; fi
+[[ ! -d $ch ]] && drive="/" || if ! grep -Eiq "Artix|Porteus" /etc/os-release; then [[ "$drive" != "/" ]] && { drive="/" ; echo "not porteus defaulting to $drive" ; } ; else isporteus="true" ; [[ "$drive" != "/" ]] && drive=$ch && TAIL+=(! -name '.wh.*') ; fi
 
 
 # /etc /home /lib /lib64 /opt /root /sbin /tmp /usr /var
@@ -359,13 +349,13 @@ if [ "$THETIME" != "noarguser" ]; then
         test -f "$filename" || { test -d "$filename" || echo no such directory file or integer; exit 1; }
         parseflnm="${argtwo##*/}"
         if [ "$parseflnm" == "" ]; then parseflnm="$(echo "$argtwo" | sed -e 's/\/$//' -e 's@.*/@@')" ; fi
-        cyan "searching for files newer than $filename "
+        # cyan "searching for files newer than $filename "
 
         if [ "$filtered" == "true" ]; then
             filtered="false"
             astring=""
         else
-            astring="filtered"
+            astring=" filtered"
             filtered="true"
         fi
         file_path="$passdir/$parseflnm"
@@ -375,7 +365,6 @@ if [ "$THETIME" != "noarguser" ]; then
         ag=$(( ct - frmt ))
         search_time=$ag
         search_string="files newer than $filename"
-        deltadiff=$( timedelta $STRTTIME $ag 6)
         ag=$( convertn $ag $p)
         MMIN=(-newer "$filename")
         CMIN=(-cmin "-$ag")
@@ -391,18 +380,18 @@ if [ "$tmn" != "" ]; then
     MMIN=(-mmin "-$tmn")
     CMIN=(-cmin "-$tmn")
 fi
-findrelavant
+findrelevant
 findfiles
 
 if [ -s $SORTCOMPLETE ]; then
 
-    sort -u -o $SORTCOMPLETE $SORTCOMPLETE
+    sort -u -o $SORTCOMPLETE $SORTCOMPLETE ; SRTTIME=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}') ; PRD=$SRTTIME
 
     inclusions $SORTCOMPLETE
 
     if [ "$flsrh" != "true" ]; then
-        s=${STRTTIME%%.*}
-        RANGE=$(( s + search_time ))  # filter out non existant files ect
+        s=$(date -d "$SRTTIME" "+%s")  # s=${start%%.*} # this would work too. this step is to filter out files created in the future such as cache files ie tomorrow
+        RANGE=$(( s + search_time ))  # filter out non existent files ect
         PRD=$(date -d "@$RANGE" +"$fmt")
         awk -v tme="$PRD" '{ ts = $1 " " $2; if (ts <= tme) print }' $SORTCOMPLETE > $tout ; mv $tout $SORTCOMPLETE
     fi
@@ -418,7 +407,7 @@ if [ -s $SORTCOMPLETE ]; then
     sort -o $TMPOPT $TMPOPT
 
     cp $TMPOPT $RECENT
-    /usr/local/recent-changes/filter $RECENT $USR
+    "$SCRIPT_PATH"/filter $RECENT $USR
 
     logf=$TMPOPT
     if [ $filtered == "true" ]; then
@@ -500,7 +489,7 @@ if [ -s $SORTCOMPLETE ]; then
         isdiff "$difffile" $TMPOPT $TMPCOMPLETE
         backend $argf
         filterhits $TMPOPT $flth
-        postop $SORTCOMPLETE $0
+        postop $SORTCOMPLETE "/opt/developerbuddy/recentchanges"
         test -e "$difffile" && chown $USR "$difffile"
     fi
 fi
