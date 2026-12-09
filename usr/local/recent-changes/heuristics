@@ -180,6 +180,8 @@ hr() {
 	' "$1"
 }
 
+[[ "${BASH_SOURCE[0]}" != "$0" ]] && return 0
+
 {
 echo "Top 5 files (awk generated)"
 awk '

@@ -15,8 +15,9 @@ get_colors
 outputTFILE="false"  # show the report in /tmp
 
 outputPSTFILE="false"  # show the report in /home/$USR/Downloads
-genPSTTFILE="false"  # Run heuristics on PST and include in the report?
+genPSTTFILE="true"  # Run heuristics on PST and include in the report?
 # End CHANGABLE
+timestamp=$(date +"MDY_%m-%d-%y-TIME_%R"|tr ':' '_')
 rtmp=/tmp/rtmp$$									;	trc=/tmp/rc
 xdata=$rtmp/logs_decrypted.log			;	report=/query_$timestamp
 TOPT=$rtmp/tmpfile.log
@@ -25,7 +26,6 @@ output_file=$rtmp/output.log
 #dr="$SCRIPT_PATH"								;	logpst=$dr/logs.gpg
 #flth=$dr/flth.csv									;	statpst=$dr/stats.gpg
 
-timestamp=$(date +"MDY_%m-%d-%y-TIME_%R"|tr ':' '_')
 mkdir $rtmp
 if [ "$STATPST" == "true" ]; then
     if [ -s $logpst ]; then
@@ -100,7 +100,7 @@ if [ "$STATPST" == "true" ]; then
 			asz $xdata
 			} 2>&1 | tee $output_file
 			echo
-			[ "$genPSTTFILE" == "true" ] && { green "Generating heuristics..." ; { echo; echo "Heuristics"; echo; } >> $TOPT; } && "$SCRIPT_PATH"/heuristics $xdata $TOPT && { echo; green "Heuristics complete"; }
+			[ "$genPSTTFILE" == "true" ] && { green "Generating heuristics..." ; { echo; echo "Heuristics"; echo; } >> $TOPT; } ; "$SCRIPT_PATH"/heuristics $xdata $TOPT && { echo; green "Heuristics complete"; }
             #shred -u $xdata
             rm $xdata
 			perl -pe 's/\e(\[[0-9;?]*[a-zA-Z]|[\(\)][AB])//g' -i "$output_file"   # remove ASCII text
