@@ -1774,7 +1774,6 @@ local delay="$3"		;	local event="$4"
 # mtyp fs sl wnr grp pmn adtcmd ats cts lmt mtime_us
 
 local csum_rlt
-local r=""
 
 cam="None"
 check_sum=""
@@ -1798,11 +1797,6 @@ if [ -n "$mt" ]; then
 
     if [ "$checkSUM" == "true" ]; then
 
-        if [ -n "$link" ]; then
-            sl="y" && check_sum="None"
-            hashed=$(printf ' %s' "$link" | base64 -w 0)
-        fi
-
         if [[ "$4" = "CREATE" ]]; then
             if  (( fs == 0 )); then
                 return 1
@@ -1811,7 +1805,7 @@ if [ -n "$mt" ]; then
         fi
 
         if [[ -z "$sl" ]]; then
-            [[ -e "$CACHE_F" ]]  && r=$(get_cached $i $fs $mtime_us)
+            [[ -e "$CACHE_F" ]] && r=$( get_cached $i $fs $mtime_us)
             if [[ -n "$r" ]]; then
                 IFS=$'\t' read -r check_sum ent mtyp <<< "$r"
             else
@@ -1819,16 +1813,14 @@ if [ -n "$mt" ]; then
                 csum_rlt=$?
                 (( csum_rlt == 1 )) && { [[ -z "$deltadiff" && -z "$xzm" ]] && log_lineout $debug_log $debug_file "File does not exist from calculate_csum pblk skipped $1" ; return 3 ; }
            fi
-        fi
-        # [[ -z "$check_sum" ]] && log_lineout $debug_log $debug_file "no checksum skipping $1"
-        
-        if  (( fs == 0 )); then
-            check_sum="None"
-        fi
+            # [[ -z "$check_sum" ]] && log_lineout $debug_log $debug_file "no checksum skipping $1"
+            if  (( fs == 0 )); then
+                check_sum="None"
+            fi
 
-        if [[ "$sl" = "y" ]]; then
-            check_sum="None"
-            mtyp=$( file --brief --mime-type "$cFILE")
+        elif [[ "$sl" = "y" ]]; then
+            [[ -n "$link" ]] && hashed=$(printf ' %s' "$link" | base64 -w 0)
+            mtyp=$( file --brief --mime-type "$cFILE" 2> /dev/null)
         fi
     fi
 
@@ -1860,6 +1852,7 @@ local cur_line link cFILE y in output
 local retry=2
 local delay=0
 
+r=""
 cam="None"
 sl=""
 link=""
@@ -1880,7 +1873,8 @@ if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
         i=$(stat -c '%i' "$cFILE")
     fi
     if [ -n "$i" ]; then
-        if [[ "$sym" == l* ]]; then
+        if [[ "$sym" = l* ]]; then
+            sl="y"
             link=$( readlink "$cFILE")
             [[ -n "$link" ]] && link=$( escf "$link")
         fi
@@ -1905,6 +1899,7 @@ local adt_flds output
 local retry=1
 local delay=0
 
+r=""
 sl=""
 
 cur_line="$( escf "$1")"
@@ -1921,13 +1916,14 @@ y="$( escf_to_ap "$path")"
 cFILE="$( unescf "$path")"
 
 if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
+    [[ "$sym" = l* ]] && sl="y"
 
     if datablk "$1" $retry $delay; then
         if dataend "$1"; then
-
-            [[ "$checkSUM" = "false" ]] && adt_flds=$cam || adt_flds="$adtcmd $cam"
+            
+            [[ "$checkSUM" = "true" ]] && adt_flds="$adtcmd $cam" || adt_flds=$cam
             output="$mt \"$y\" $ct $i $ats $adt_flds $lmt $nlinks $mtime_us $hashed"
-            [[ "$check_sum" != "None" ]] && (( fs > CSZE )) && upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6"
+            [[ -z "$r" && "$check_sum" != "None" ]] && (( fs > CSZE )) && upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6"
             printf '%s\n' "$output" >> $2
         fi
     fi
@@ -1954,6 +1950,7 @@ local checkSUM="true"
 #    log_lineout $debug_log $debug_file "pblk error checkSUM needs to be true in inotify $1"
 #fi
 
+r=""
 sl=""
 
 cur_line="$( escf "$1")"
@@ -1970,12 +1967,13 @@ y="$( escf_to_ap "$path")"
 cFILE="$( unescf "$path")"
 
 if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
+    [[ "$sym" = l* ]] && sl="y"
 
     if datablk "$1" $retry $delay "$event"; then
         if dataend "$1"; then
 
             output="$mt \"$y\" $ct $i $ats $adtcmd $cam $lmt $nlinks $mtime_us $hashed"
-            if [[ "$check_sum" != "None" ]]; then mkdir -p "$cdir" && chmod 700 "$cdir" ; upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6" ; fi  # flock -x 200
+            [[ -z "$r" && "$check_sum" != "None" ]] && { mkdir -p "$cdir" && chmod 700 "$cdir" && upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6" ; }  # flock -x 200
             printf '%s\n' "$output" >> $2  # flock -u 200
         fi
     fi
