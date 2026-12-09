@@ -340,7 +340,6 @@ if [ "$THETIME" != "noarguser" ]; then
         search_time=$argone
         search_string="files $2 seconds old or newer"
         tmn=$( convertn $argone $p)
-
     else
         argone=".txt"
         test -d "$passdir" || { echo "Invalid argument $passdir . PWD required."; exit 1; }
