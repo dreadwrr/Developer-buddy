@@ -653,7 +653,7 @@ while IFS= read -r p || [[ -n "$p" ]]; do
 	omtime=0
 	found_line=""
 	# tmp="${f3#*\"}"
-	# y="${tmp%\"*}"  # used to be the key now using $f3 which had outer quotes
+	# y="${tmp%\"*}"  # used to be the key now using $f3 which has outer quotes
 	read -r f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 _ _ _ f21 f22 _ <<< "$p"  # skip entropy lmt and finally hardlinks if enabled
 	in="$f6"
 	if [ -n "$in" ] && [ "$in" -ge 0 ] 2>/dev/null; then
@@ -693,9 +693,8 @@ while IFS= read -r p || [[ -n "$p" ]]; do
 				fi
 				# [[ "$cs" != "None" && "$ocs" != "None" ]] || continue
 			else
-				ocam="$of9" ; cam="$f9"
+				ocam="$of9" ; cam="$f9" ; usec="$of13" ; ousec="$f13"
 			fi
-			oin="$of6"
 			if [ -n "$oin" ] && [ "$oin" -ge 0 ] 2>/dev/null; then
 				is_valid_date "$dt" && is_valid_date "$omt" || continue
 				if [ "$ousec" -ge 0 ] 2>/dev/null && [ "$usec" -ge 0 ] 2>/dev/null; then
@@ -749,7 +748,7 @@ while IFS= read -r p || [[ -n "$p" ]]; do
 						if (( oin != in )); then
 							echo "Replaced $dt $ct $label" >&"$routfd"
 						elif (( mtime > 0 && mtime > omtime)); then
-								echo "Modified $dt $ct $label" >&"$routfd"
+							echo "Modified $dt $ct $label" >&"$routfd"
 						fi
 					fi
 				fi
@@ -1784,63 +1783,70 @@ lmt=""
 hashed=""
 adtcmd=""
 
-#m_epoch=$mtime  # keep a reference
-#mtime=$( normalize_ts "$mtime")
-#itime=$( normalize_ts "$itime")
-mtime_frac=${mtime#*.}
-mtime_oct=$(( 10#$mtime_frac ))
-mtime_us=$(( mtime_sec * 1000000 + mtime_oct ))
-if [ "$checkSUM" == "true" ]; then
+m_epoch=$mtime # keep a reference
+mtime=$( normalize_ts "$mtime")
+itime=$( normalize_ts "$itime")
+mtime_sec=${mtime%%.*}
+itime_sec=${itime%%.*}
+mt=$(date -d "@$mtime_sec" +"$fmt")
+if [ -n "$mt" ]; then
+    ts=$mt
+    ct=$(date -d "@$itime_sec" +"$fmt")
+    mtime_frac=${mtime#*.}
+    mtime_oct=$(( 10#$mtime_frac ))
+    mtime_us=$(( mtime_sec * 1000000 + mtime_oct ))
 
-    if [ -n "$link" ]; then
-        sl="y" && check_sum="None"
-        hashed=$(printf ' %s' "$link" | base64 -w 0)
-    fi
+    if [ "$checkSUM" == "true" ]; then
 
-    if [[ "$4" = "CREATE" ]]; then
-        if  (( fs == 0 )); then
-            return 1
+        if [ -n "$link" ]; then
+            sl="y" && check_sum="None"
+            hashed=$(printf ' %s' "$link" | base64 -w 0)
         fi
-        rm -- "$datadict/$key" 2>/dev/null || return 1
+
+        if [[ "$4" = "CREATE" ]]; then
+            if  (( fs == 0 )); then
+                return 1
+            fi
+            rm -- "$datadict/$key" 2>/dev/null || return 1
+        fi
+
+        if [[ -z "$sl" ]]; then
+            [[ -e "$CACHE_F" ]]  && r=$(get_cached $i $fs $mtime_us)
+            if [[ -n "$r" ]]; then
+                IFS=$'\t' read -r check_sum ent mtyp <<< "$r"
+            else
+                calculate_csum "$cFILE" $mtime $i $fs $2 $3 $debug_log "$debug_file"
+                csum_rlt=$?
+                (( csum_rlt == 1 )) && { [[ -z "$deltadiff" && -z "$xzm" ]] && log_lineout $debug_log $debug_file "File does not exist from calculate_csum pblk skipped $1" ; return 3 ; }
+           fi
+        fi
+        # [[ -z "$check_sum" ]] && log_lineout $debug_log $debug_file "no checksum skipping $1"
+        
+        if  (( fs == 0 )); then
+            check_sum="None"
+        fi
+
+        if [[ "$sl" = "y" ]]; then
+            check_sum="None"
+            mtyp=$( file --brief --mime-type "$cFILE")
+        fi
     fi
 
-    if [[ -z "$sl" ]]; then
-        [[ -e "$CACHE_F" ]]  && r=$(get_cached $i $fs $mtime_us)
-        if [[ -n "$r" ]]; then
-            IFS=$'\t' read -r check_sum ent mtyp <<< "$r"
-        else
-            calculate_csum "$cFILE" $mtime $i $fs $2 $3 $debug_log "$debug_file"
-            csum_rlt=$?
-            (( csum_rlt == 1 )) && return 3
-       fi
-    fi
-    # [[ -z "$check_sum" ]] && log_lineout $debug_log $debug_file "no checksum skipping $1"
-    check_sum=${check_sum:-None}
-    if  (( fs == 0 )); then
-        check_sum="None"
-    fi
-
-    if [[ "$sl" = "y" ]]; then
-        check_sum="None"
-        mtyp=$( file --brief --mime-type "$cFILE")
-    fi
-
-    ent=${ent:-None} ; mtyp=${mtyp:-None} ; fs=${fs:-None} ; sl=${sl:-None}
-    wnr=${onr:-None} ; grp=${grp:-None} ; pmn=${pmr:-None} ; hashed=${hashed:-None}
+    check_sum=${check_sum:-None} ; ent=${ent:-None} ; mtyp=${mtyp:-None} ; fs=${fs:-None}
+    sl=${sl:-None} ; wnr=${onr:-None} ; grp=${grp:-None} ; pmn=${pmr:-None}
     adtcmd="$check_sum $ent $mtyp $fs $sl $wnr $grp $pmn"
 
-elif [ -z "$deltadiff" ]; then
-    log_lineout $debug_log $debug_file "checkSUM is false skipping $1"
-    return 2
+    ats=$(date -d "@${atime%%.*}" +"$fmt")
+    ct=${ct:-None None}
+    ats=${ats:-None None}
+    lmt=${lmt:-None None}
+    hashed=${hashed:-None}
+
+    log_lineout $debug_log $debug_file "change time: $itime and mtime: $mtime , passed processed line in $cur_line"
+    return 0
 fi
-
-ats=$(date -d "@${atime%%.*}" +"$fmt")
-ct=${ct:-None None}
-ats=${ats:-None None}
-lmt=${lmt:-None None}
-
-log_lineout $debug_log $debug_file "change time: $itime and mtime: $mtime , passed processed line in $cur_line"
-return 0
+[ -z "$deltadiff" ] && [ -z "$xzm" ] && log_lineout $debug_log $debug_file "Warning mt is null on input to pblk skipped $1"
+return 3
 }
 
 rblk() {
@@ -1858,41 +1864,31 @@ cam="None"
 sl=""
 link=""
 
+cur_line="$( escf "$1")"
 # log_lineout $5 "$6" "rblk line in $cur_line"
 
-cur_line="$( escf "$1")"
 read -r mtime atime itime i sym fs onr grp pmr cFILE <<< "$cur_line"
 
 y="$( escf_to_ap "$cFILE")"
 cFILE="$( unescf "$cFILE")"
 
-mtime=$( normalize_ts "$mtime")
-itime=$( normalize_ts "$itime")
-mtime_sec=${mtime%%.*}
-itime_sec=${itime%%.*}
-mt=$(date -d "@${mtime%%.*}" +"$fmt")
-ts=$mt
-ct=$(date -d "@${itime%%.*}" +"$fmt")
-
 if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
-    if [ -n "$mt" ]; then
-        # if xzm get inode from system or the inodes wont match
-        if [ "$xzm" == "true" ]; then
-            in=$i
-            i=$(stat -c '%i' "$cFILE")
+
+    # if xzm get inode from system or the inodes wont match
+    if [ "$xzm" == "true" ]; then
+        in=$i
+        i=$(stat -c '%i' "$cFILE")
+    fi
+    if [ -n "$i" ]; then
+        if [[ "$sym" == l* ]]; then
+            link=$( readlink "$cFILE")
+            [[ -n "$link" ]] && link=$( escf "$link")
         fi
-        if [ -n "$i" ]; then
-            if [[ "$sym" == l* ]]; then
-                link=$( readlink "$cFILE")
-                [[ -n "$link" ]] && link=$( escf "$link")
-            fi
 
-            if ! datablk "$1" $retry $delay; then return ; fi
+        if ! datablk "$1" $retry $delay; then return ; fi
 
-            output="$mt \"$y\" $ct $i $ats $adtcmd $cam $mtime_us $hashed"
-            printf '%s\n' "$output" >> $2
-
-        fi
+        output="$mt \"$y\" $ct $i $ats $adtcmd $cam $mtime_us $hashed"
+        printf '%s\n' "$output" >> $2
     fi
 else
     [[ -z "$mt" ]] && mt=$(date +"$fmt")
@@ -1910,8 +1906,10 @@ local retry=1
 local delay=0
 
 sl=""
-# log_lineout $debug_log $debug_file "sblk line in $cur_line"
+
 cur_line="$( escf "$1")"
+# log_lineout $debug_log $debug_file "sblk line in $cur_line"
+
 # IFS='|' read -r left link <<< "$cur_line"
 left="${cur_line%%//|*}"
 link="${cur_line#*//|}"
@@ -1922,32 +1920,21 @@ read -r mtime atime itime i sym nlinks fs onr grp pmr path <<< "$left"
 y="$( escf_to_ap "$path")"
 cFILE="$( unescf "$path")"
 
-mtime=$( normalize_ts "$mtime")
-itime=$( normalize_ts "$itime")
-mtime_sec=${mtime%%.*}
-itime_sec=${itime%%.*}
-mt=$(date -d "@$mtime_sec" +"$fmt")
-ts=$mt
-ct=$(date -d "@$itime_sec" +"$fmt")
-
 if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
-    if [ -n "$mt" ]; then
 
-        if datablk "$1" $retry $delay; then
-            if dataend "$1"; then
+    if datablk "$1" $retry $delay; then
+        if dataend "$1"; then
 
-                [[ -z "$adtcmd" ]] && adt_flds=$cam || adt_flds="$adtcmd $cam"
-                output="$mt \"$y\" $ct $i $ats $adt_flds $lmt $nlinks $mtime_us $hashed"
-                [[ "$check_sum" != "None" ]] && (( fs > CSZE )) && upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6"
-                printf '%s\n' "$output" >> $2
-            fi
+            [[ "$checkSUM" = "false" ]] && adt_flds=$cam || adt_flds="$adtcmd $cam"
+            output="$mt \"$y\" $ct $i $ats $adt_flds $lmt $nlinks $mtime_us $hashed"
+            [[ "$check_sum" != "None" ]] && (( fs > CSZE )) && upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6"
+            printf '%s\n' "$output" >> $2
         fi
     fi
 else
     [[ -z "$mt" ]] && mt=$(date +"$fmt")
     printf "%s %s %s %s\n" "Nosuchfile" "$mt" "$mt" "$y" >> $3
 fi
-
 }
 
 pblk() {
@@ -1963,6 +1950,9 @@ local retry=2
 local delay=0
 
 local checkSUM="true"
+#if [ "$checkSUM" == "false" ] && [ -z "$deltadiff" ] && [ -z "$xzm" ]; then
+#    log_lineout $debug_log $debug_file "pblk error checkSUM needs to be true in inotify $1"
+#fi
 
 sl=""
 
@@ -1979,27 +1969,15 @@ log_lineout $debug_log $debug_file "itime: $itime and mtime: $mtime , pblk after
 y="$( escf_to_ap "$path")"
 cFILE="$( unescf "$path")"
 
-mtime=$( normalize_ts "$mtime")
-itime=$( normalize_ts "$itime")
-mtime_sec=${mtime%%.*}
-itime_sec=${itime%%.*}
-mt=$(date -d "@$mtime_sec" +"$fmt")
-ts=$mt
-ct=$(date -d "@$itime_sec" +"$fmt")
-
 if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
-    if [ -n "$mt" ]; then
 
-        if datablk "$1" $retry $delay "$event"; then
-            if dataend "$1"; then
+    if datablk "$1" $retry $delay "$event"; then
+        if dataend "$1"; then
 
-                output="$mt \"$y\" $ct $i $ats $adtcmd $cam $lmt $nlinks $mtime_us $hashed"
-                if [[ "$check_sum" != "None" ]]; then mkdir -p "$cdir" && chmod 700 "$cdir" ; upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6" ; fi  # flock -x 200
-                printf '%s\n' "$output" >> $2  # flock -u 200
-            fi
+            output="$mt \"$y\" $ct $i $ats $adtcmd $cam $lmt $nlinks $mtime_us $hashed"
+            if [[ "$check_sum" != "None" ]]; then mkdir -p "$cdir" && chmod 700 "$cdir" ; upt_cache "$i" "$fs" "$mtime_us" "$check_sum" "$ent" "$mtyp" "$ts" "$path" "$6" ; fi  # flock -x 200
+            printf '%s\n' "$output" >> $2  # flock -u 200
         fi
-    else
-        log_lineout $debug_log $debug_file "Warning mt is null on input to pblk skipped $1"
     fi
 else
     log_lineout $debug_log $debug_file "change time: $itime and mtime: $mtime , pblk Nosuchfile line $cur_line"

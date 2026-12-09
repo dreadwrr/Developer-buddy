@@ -30,30 +30,32 @@ from pyfunctions import parse_datetime
 from pyfunctions import reset_csvliteral
 from pyfunctions import to_bool
 from pyfunctions import update_config
+TK_AVAILABLE = True
 try:
     import tkinter as tk
-
-    TK_AVAILABLE = True
-except ImportError:
+except ImportError as e:
+    print(e)
     TK_AVAILABLE = False
 
-try:
-    import sv_ttk
-    SV_TTK = True
-
-except ImportError:
-    SV_TTK = False
-
 USE_BOOTSTRAP = False
+SV_TTK = False
 if TK_AVAILABLE:
+
     try:
         import ttkbootstrap as ttk
         USE_BOOTSTRAP = True
-    except ImportError as e:
-        print(e)
+    except ImportError:
         from tkinter import ttk
-        USE_BOOTSTRAP = False
-# 11/27/2026
+
+    if not USE_BOOTSTRAP:
+        try:
+            import sv_ttk
+            SV_TTK = True
+        except ImportError:
+            pass
+    if not (USE_BOOTSTRAP and SV_TTK):
+        print("No module named 'tkkbootstrap'\nNo module named 'sv_ttk'")
+# 12/07/2026
 
 # see pyfunctions.py cache clear patterns for db
 
