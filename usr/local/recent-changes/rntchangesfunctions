@@ -118,23 +118,24 @@ if [ "$POSTOP" == "true" ]; then
                 size_kb=$(( sz / 1024 ))
             fi
             y="$( escf "$filepath")"
-            found_rout="${rout_lines["$y"]}"
-            if [ -n "$found_rout" ]; then
 
-                # can on rare occassions have more than one action per file from hanly
-                # if [[ "$found_rout" == *$'\n'* ]]; then
-                mapfile -t entry <<< "$found_rout"
-                for ((i=0; i<${#entry[@]}; i++)); do
-                    IFS=' ' read -r action _ <<< "${entry[$i]}"
-                    if [[ "$action" == "Copy" ]]; then
-                        is_copy="y"
-                        break
-                    fi
-                done
-            fi
-         
             if [[ -v created["$y"] ]]; then  # if [ "${created["$y"]}" == "$ino" ]; then
                 is_created="y"
+            else
+
+                found_rout="${rout_lines["$y"]}"
+                if [ -n "$found_rout" ]; then
+                    # can on rare occassions have more than one action per file from hanly
+                    # if [[ "$found_rout" == *$'\n'* ]]; then
+                    mapfile -t entry <<< "$found_rout"
+                    for ((i=0; i<${#entry[@]}; i++)); do
+                        IFS=' ' read -r action _ <<< "${entry[$i]}"
+                        if [[ "$action" == "Copy" ]]; then
+                            is_copy="y"
+                            break
+                        fi
+                    done
+                fi
             fi
             if [ "$is_cam" == "y" ]; then cam="y" ; fi
 
