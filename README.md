@@ -10,7 +10,6 @@ python special edition [Repo](https://github.com/dreadwrr/Developer-buddy/tree/p
 for Porteus 5.01, 5.1 and Nemesis 
 
 repo includes recentchanges as well as save-changesnew. This is the bash version that has a python backend (default) and is the main release. <br>
-A python version or pyver which is recentchanges implemented in python. <br>
 
 I first started a Qt gui for Windows 10/11 based on recent changes. Then converted it for linux.
 
