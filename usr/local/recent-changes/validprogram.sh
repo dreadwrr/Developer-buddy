@@ -86,12 +86,13 @@ for element in "${template[@]}"; do
 done
 }
 gettime() {
-local SRTTIME	;	local FINTIME
-local s				;	local f
-local ENDTM		;	local RANGE
-local PRD			;	local ST
-local FN
-[[ -z "$SRTTIME" || -z "$RANGE" ]] && echo "RANGE $RANGE or SRTTIME $SRTTIME is null" && return 1
+local FINTIME		;	local ENDTM
+local ST				;	local FN
+local f
+#local s				;	local SRTTIME
+#local RANGE	;	local PRD
+
+[[ -z "$SRTTIME" || -z "$RANGE" ]] && echo "RANGE $RANGE or SRTTIME $SRTTIME is null" && return 4
 # repeat from recentchanges SRTTIME RANGE PRD should already be set and can be used
 # SRTTIME=$( head -n1 $SORTCOMPLETE | awk '{print $1 " " $2}')
 # s=$(date -d "$SRTTIME" "+%s")
@@ -100,6 +101,7 @@ local FN
 #     RANGE=$(( s + 300 ))
 # fi
 # PRD=$(date -d "@$RANGE" +'%Y-%m-%d %H:%M:%S')
+#
 
 FINTIME=$( awk -F" " -v tme="$PRD" '{ ts = $1 " " $2; if (ts <= tme) print }' $SORTCOMPLETE | sort -sr | head -n 1 | awk -F ' ' '{print $1 " " $2}')  # $( awk -F" " -v tme="$PRD" '$0 < tme' $SORTCOMPLETE | sort -sr | head -n 1 | awk -F ' ' '{print $1 " " $2}') # original
 f=$(date -d "$FINTIME" "+%s")

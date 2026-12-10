@@ -1984,6 +1984,7 @@ fi
 }
 
 findrootfolder() {
+local ret
 # Build copy list to tmp file
 while IFS= read -r -d '' y; do
     x="$(escf "$y")"
@@ -2057,6 +2058,8 @@ if [ "$rlt" != "" ]; then
     cat $SORTCOMPLETE | grep -Ff $RECENTAPP | tee $TMPCOMPLETE > /dev/null
 
     endtm=$( gettime "$TMPCOMPLETE" "/tmp/${appname}_xdata")
+    ret=$?
+    (( ret == 4 )) && echo problem in gettime missing var
 
     printf "\n\n" >> "/tmp/${appname}_xdata"
     cat $TMPOPT  | grep -Fvf $RECENTAPP > $TMPCOMPLETE
