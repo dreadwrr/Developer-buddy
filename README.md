@@ -14,6 +14,11 @@ slight change in data handling with use of arrays vs files in bash ( rout the fi
 the filter is filter.py and there is a config.toml <br>
 
 both the bash and the python edition have the advantages of not needing any dependencies. <br><br>
+v6.5.0-py<br>
+added entropy mime and target change detection <br>
+Improved xRC inotify wait script from python watchdog script <br>
+fixed bug in hardlink button in query.py <br>
+added postop in python since magic package is available so doesnt have to subprocess <br>
 v6.0.0-py<br>
 Find uses one process for both ctime and mtime results <br>
 inotify makes a file_creation_log.txt as well as caches created files for the main search <br>
@@ -22,13 +27,11 @@ v5.0.0-py<br>
 recentchanges reset prompts to reset config<br>
 changed the way the find command is run with -xdev<br>
 parallelized inotify wait<br>
-
 v1.3.2-py <br>
 py ver is now the special edition of recentchanges with the focus of main release being bash
 Added only user pinentry needed instead of shared keys between root and user
 Moved .gpg or persistent data directory to /home/guest/.local/save-changesnew
 recentchanges now outputs tmp files in /tmp and uses filter with rnt command
-
 v1.3.1-py <br>
 support for encrypted .dat backups <br>
 new merge logic in case a file changed to directory and vice versa to avoid file cannot overwrite directory error while merging.<br>
