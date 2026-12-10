@@ -2071,7 +2071,7 @@ if [ "$rlt" != "" ]; then
 
     { echo Root:"$rlt" ; echo "File count: $y" ; echo "System count: "$r ; echo ; echo ; } >> "/tmp/${appname}_xdata"
 
-    (( r > y )) && echo "Status: Possibly missed base directory. Confirm files or use recentchanges for rntfiles.xzm." >> "/tmp/${appname}_xdata"
+    (( r > y )) && echo "Status: Possibly missed base directory. Confirm files for proper root directory." >> "/tmp/${appname}_xdata"
 
     if [ -s $TMPCOMPLETE ]; then { echo ; echo "Items filterout from filtered files."; echo ; cat $TMPCOMPLETE; } >> "/tmp/${appname}_xdata" ; else echo "No items filtered out from filter." >>"/tmp/${appname}_xdata" ; fi
     
