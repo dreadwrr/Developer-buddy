@@ -22,7 +22,7 @@ added postop in python since magic package is available so doesnt have to subpro
 v6.0.0-py<br>
 Find uses one process for both ctime and mtime results <br>
 inotify makes a file_creation_log.txt as well as caches created files for the main search <br>
-if something goes wrong with automation the results arent effected because it would be just the cache <br><br>
+if something goes wrong with automation the results arent effected because it would be just the cache <br>
 v5.0.0-py<br>
 recentchanges reset prompts to reset config<br>
 changed the way the find command is run with -xdev<br>
@@ -36,7 +36,7 @@ v1.3.1-py <br>
 support for encrypted .dat backups <br>
 new merge logic in case a file changed to directory and vice versa to avoid file cannot overwrite directory error while merging.<br>
 ensured mounts are handled properly with proper error handling <br>
-general cleanup and organization of function names <br><br>
+general cleanup and organization of function names <br>
 v1.3.0-py <br>
 added .dat support for backup on changes= and changes=EXIT <br>
 changed the way .wh. are handled with rsync<br>
@@ -45,7 +45,7 @@ Move recentchanges to /opt/recentchanges/ <br>
 New logic for save-changesnew <br>
 Added multiprocessing modulization and error handling from qt gui <br>
 Added find command streaming for better response <br>
-Better config setup with cache clear patterns and browser suppression added <br><br>
+Better config setup with cache clear patterns and browser suppression added <br>
 v1.2.8-py2 Released!<br>
 Change to logging system in multiprocessing <br>
 changed launch script to offload to python script. updated gpg creation bash script <br>
