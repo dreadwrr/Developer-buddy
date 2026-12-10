@@ -56,7 +56,7 @@ Enhanced gpg key creation logic and other fixes to bring py ver up to date <br>
 v1.2.7-py1 <br>
 New symlink target changed detection <br>
 Build system profile in python. updated to ensure profile is built accurately from base xzms <br><br>
-New updates to save-changesnew <br><br>
+New updates to save-changesnew: <br>
 Released v1.2.6-py1 with finalized, inotify wait and other features!<br><br>
 
 ![Logo](https://i.imgur.com/sbZa1r3.png)
