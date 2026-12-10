@@ -13,7 +13,7 @@ Full logging system, xRC inotify, isdiff, logic, display, filterhits, process hy
 slight change in data handling with use of arrays vs files in bash ( rout the file that handles ha output and file actions)
 the filter is filter.py and there is a config.toml <br>
 
-both the bash and the python edition have the advantages of not needing any dependencies. <br><br>
+with the bash version needing no depedencies the python edition has just one depedency. So both have the advantages of not needing any or few dependencies. <br><br>
 v6.5.0-py<br>
 added entropy mime and target change detection <br>
 Improved xRC inotify wait script from python watchdog script <br>
