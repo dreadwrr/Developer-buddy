@@ -195,7 +195,8 @@ rm $lt
 }
 remove_gpg() {
     local files=("$logpst" "$statpst" "$pydbpst" "$ctimecache" "$flth")
-    rm -f "${files[@]}" 2> /dev/null  # [[ -n "$home_dir" && "$home_dir" != "/" ]] && test -d "$home_dir" && find "$home_dir" -maxdepth 1 -type f -name '*.gpg' -exec rm -f -- {} + # home_dir would be .local/recentchanges
+    # [[ -n "$home_dir" && "$home_dir" != "/" ]] && test -d "$home_dir" && find "$home_dir" -maxdepth 1 -type f -name '*.gpg' -exec rm -f -- {} + # home_dir would be .local/recentchanges
+    rm -f "${files[@]}" 2> /dev/null
 }
 # gpg 1.4.23 and gpg-agent 2.1.11
 # in /opt/developerbuddy/recentchanges start daemon
@@ -1068,7 +1069,7 @@ getusr() {
 DEFAULT_USER="$SUDO_USER" ; [[ -z "$DEFAULT_USER" ]] && DEFAULT_USER=$( awk -F: '$3 == 1000 {print $1}' /etc/passwd)  # 1000 # above would be blank in ran as root
 read -rp "Enter default username [$DEFAULT_USER]: " USR ; USR="${USR:-$DEFAULT_USER}"
 if  ! id $USR >/dev/null 2>&1 || [ -z "$USR" ]; then
-    echo "user: $USR not found"; echo "set default user ln 199" ; exit 1
+    echo "user: $USR not found"; echo "set default user ln 196" ; exit 1
 else
     echo "setting default user to $USR"
     sed -i "s/^DEFAULT_USER=\"\"/DEFAULT_USER=\"$USR\"/" /opt/developerbuddy/recentchanges  # known value to new
@@ -1377,14 +1378,9 @@ test -f $slog && rm $slog ; test -f $cerr && rm $cerr
 #}
 convertn() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.3f\n", a/b }' ; }
 # timedelta() { echo "scale=$3; $1 - $2" | bc ; }
-timedelta() { awk -v a="$1" -v b="$2" -v s="$3" 'BEGIN {printf "%.*f\n", s,  a - b}'  ; }   # awk -v a="$1" -v b="$2" 'BEGIN{printf "%.6f\n", a - b}'
-float_gt() {
+timedelta() { awk -v a="$1" -v b="$2" -v s="$3" 'BEGIN {printf "%.*f\n", s,  a - b}'  ; }  # awk -v a="$1" -v b="$2" 'BEGIN{printf "%.6f\n", a - b}'
 # (( $(echo "$1 >= $2" | bc) ))
-    if awk -v t="$1" -v r="$2" 'BEGIN { exit !(t > r) }'; then
-        return 0
-    fi
-    return 1
-}
+float_gt() { awk -v t="$1" -v r="$2" 'BEGIN { exit !(t > r) }' ; }
 strup() { "$SCRIPT_PATH"/start_inotify "$log_file" $LCLMODULENAME "$CACHE_F" "$INOTIFY_CACHE" "$INOTIFY_PID_FILE" "$INOTIFY_DEBUG_FILE" "$cdir" "$datadict" "$LOCKFILE" $CSZE "$checkMETHOD" $_time $min_span ; }
 init_recentchanges() {
 local ino sz path meta checksum timestamp
@@ -1781,6 +1777,7 @@ local csum_rlt
 cam="None"
 check_sum=""
 mtyp=""
+ent=""
 lmt=""
 hashed=""
 adtcmd=""

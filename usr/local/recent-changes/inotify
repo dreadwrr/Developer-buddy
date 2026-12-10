@@ -58,7 +58,6 @@ checkMETHOD="${11}"
 time="${12}"
 min_span="${13}"  # set greater than time to increase capacity. 0 prevents log from being cleared. otherwise increase _time in /opt/developerbuddy/recentchanges
 
-match_found=0
 
 debug_log="false"  # add debug
 
@@ -110,11 +109,15 @@ mkdir -p $datadict || exit ; chmod 700 $datadict
 trap 'rm -rf -- "${datadict:?}"/* ; rm -f "$inotify_pid_file"' EXIT
 
 # specific exclusions
-exclude="$abpath(proc|sys|dev|run"
+exclude="^${abpath}(proc|sys|dev|run"
 for fld in "${MOUNT_FOLDERS[@]}"; do exclude+="|$fld" ; done
-exclude+=")"
-exclude+="|/tmp/${LCLMODULENAME}_MDY_.*-TIME_.*"  # created by main script
-exclude+="|$datadict"
+exclude+=')(/|$)'
+exclude+="|^${abpath}tmp/${LCLMODULENAME}_MDY_[^/]*"  # created by main script
+exclude+="|^${abpath}${datadict#/}"
+# other regex
+# ^${abpath}${cdir#/}
+#exclude+="|/tmp/${LCLMODULENAME}_MDY_.*-TIME_.*"  # original
+#exclude+="|$datadict"
 # end specific exclusions
 
 # search in / or changes
@@ -126,7 +129,7 @@ timeout "$time" inotifywait -m -r --exclude "$exclude" -e create -e moved_to -e 
     key=""
     event=${o%%|*}
     o=${o#*|}
-    cookie=${o%%|*}  
+    cookie=${o%%|*}
     o=${o#*|}
 
     if [[ $abpath != "/" ]]; then o=${o#"$ch"} ; fi
@@ -136,40 +139,22 @@ timeout "$time" inotifywait -m -r --exclude "$exclude" -e create -e moved_to -e 
     if [[ -d "$o" ]]; then
         log_lineout $debug_log $debug_file "Directory created: $o"
         continue
+    fi
+    if [[ "$event" = "MOVED_FROM" ]]; then
+        if (( ${#mvfrm_pending[@]} > 5000 )); then
+            while read -r c; do unset 'mvfrm_pending[$c]'; done < <(printf '%s\n' "${!mvfrm_pending[@]}" | sort -n | head -n 2500)
+        fi
+        mvfrm_pending["$cookie"]="$o"
+        continue
+    fi
 
-    elif [[ -f "$o" ]]; then
+    if [[ -f "$o" ]]; then
 
         log_lineout $debug_log $debug_file "inotify found checking for matches $o"
 
-        match_found=0
-        for item in "${webb[@]}"; do
-            if [[ "$o" =~ $item ]]; then
-                match_found=1
-                break
-            fi
+        for item in "${webb[@]}" "${inclusion[@]}"; do
+            [[ "$o" =~ $item ]] && continue 2
         done
-        if (( match_found == 0 )); then
-            for item in "${inclusion[@]}"; do
-                if [[ "$o" =~ $item ]]; then
-                    match_found=1
-                    break
-                fi
-            done
-        fi
-
-        if [[ "$event" = "CREATE" ]]; then
-            
-            read -r curr_size inode mod_time c_time < <(find "$o" -maxdepth 0 -printf '%s %i %T@ %C@\n' 2>/dev/null)
-            [[ -z "$c_time" ]] && continue
-
-            key="${inode}_${mod_time}"
-            create_pending[$o]=$key
-            printf '%s\n' "$o" > "$datadict/$key"
-
-        elif [[ "$event" = "MOVED_FROM" ]]; then
-            mvfrm_pending["$cookie"]="$o"
-            continue
-        fi
 
         if [[ "$o" == *.* ]]; then
             if [[ "$o" =~ \.org\.chromium\.Chromium ]]; then
@@ -182,77 +167,93 @@ timeout "$time" inotifywait -m -r --exclude "$exclude" -e create -e moved_to -e 
             fi
         fi
 
+        log_lineout $debug_log $debug_file "inotify found and wasnt excluded. continuing. for $o"
+
+        if [[ "$event" = "CREATE" ]]; then
+            
+            read -r curr_size inode mod_time c_time < <(find "$o" -maxdepth 0 -printf '%s %i %T@ %C@\n' 2>/dev/null)
+            [[ -z "$c_time" ]] && continue
+
+            if (( ${#create_pending[@]} > 5000 )); then
+                n=0
+                for p in "${!create_pending[@]}"; do
+                    unset 'create_pending[$p]'
+                    (( ++n >= 2500 )) && break
+                done
+            fi
+
+            key="${inode}_${mod_time}"
+            create_pending[$o]=$key
+            printf '%s\n' "$o" > "$datadict/$key"
+
+        fi
+
         if [[ "$event" = "MOVED_TO" ]]; then
             if phandle; then
                 continue
             fi
         fi
 
-        if (( match_found == 0 )); then
+        current_jobs=$(jobs -r | wc -l)
 
-            current_jobs=$(jobs -r | wc -l)
+        (
+            if [[ "$event" = "CREATE" ]]; then
+                if (( current_jobs > IDLE )); then
+                    log_lineout $debug_log $debug_file "system at has idle jobs: ($current_jobs) skipping stabilization wait $o"
+                else
+                    curr_size=0
+                    prev_size=-1
+                    incr=0
+                    retried=0
+                    sleep_index=0
 
-            (
-                if [[ "$event" = "CREATE" ]]; then
-                    if (( current_jobs > IDLE )); then
-                        log_lineout $debug_log $debug_file "system at has idle jobs: ($current_jobs) skipping stabilization wait $o"
-                    else
-                        curr_size=0
-                        prev_size=-1
-                        incr=0
-                        retried=0
-                        sleep_index=0
+                    log_lineout $debug_log $debug_file "notify matched input to pblk waiting for stable size $o"
 
-                        log_lineout $debug_log $debug_file "notify matched input to pblk waiting for stable size $o"
-
-                        stable=0
-                        while :; do
-                            (( incr++ ))
-                            read -r curr_size inode < <( stat --format="%s %i" "$o" 2>/dev/null)
-                            [[ -z "$curr_size" ]] && curr_size=-1
-                            if (( curr_size < 0 )); then
-                                break
-                            elif (( curr_size == 0 )); then
-                                [[ $retried -ge $LIMIT ]] && stable=1 && break
-                                 j=${sleep_times[sleep_index]}
-                                 (( sleep_index < ${#sleep_times[@]} - 1 )) && (( sleep_index++ ))
-                                (( retried++ ))
-                            elif (( curr_size == prev_size )); then
-                                [[ $retried -ge $LIMIT ]] && stable=1 && break
-                                j=${sleep_times[0]}
-                                sleep_index=0
-                                (( retried++ ))
-                            else
-                                (( sleep_index < ${#sleep_times[@]} - 1 )) && ((sleep_index++))
-                                j=${sleep_times[sleep_index]}
-                                retried=0
-                            fi
-                            prev_size="$curr_size" && sleep $j
-                        done
-                        if (( stable == 1 )); then
-                            (( curr_size )) && log_lineout $debug_log $debug_file "inotify size stabilized for pblk $o" || log_lineout $debug_log $debug_file "inotify size stabilized looks like a download 0 bytes. returning for move event. file:$o"
+                    stable=0
+                    while :; do
+                        (( incr++ ))
+                        read -r curr_size inode < <( stat --format="%s %i" "$o" 2>/dev/null)
+                        [[ -z "$curr_size" ]] && curr_size=-1
+                        if (( curr_size < 0 )); then
+                            break
+                        elif (( curr_size == 0 )); then
+                            [[ $retried -ge $LIMIT ]] && stable=1 && break
+                             j=${sleep_times[sleep_index]}
+                             (( sleep_index < ${#sleep_times[@]} - 1 )) && (( sleep_index++ ))
+                            (( retried++ ))
+                        elif (( curr_size == prev_size )); then
+                            [[ $retried -ge $LIMIT ]] && stable=1 && break
+                            j=${sleep_times[0]}
+                            sleep_index=0
+                            (( retried++ ))
                         else
-                            log_lineout $debug_log $debug_file "inotify timed out waiting for stable size, proceeding anyway (checksum will self-guard): $o"
+                            (( sleep_index < ${#sleep_times[@]} - 1 )) && ((sleep_index++))
+                            j=${sleep_times[sleep_index]}
+                            retried=0
                         fi
+                        prev_size="$curr_size" && sleep $j
+                    done
+                    if (( stable == 1 )); then
+                        (( curr_size )) && log_lineout $debug_log $debug_file "inotify size stabilized for pblk $o" || log_lineout $debug_log $debug_file "inotify size stabilized looks like a download 0 bytes. returning for move event. file:$o"
+                    else
+                        log_lineout $debug_log $debug_file "inotify timed out waiting for stable size, proceeding anyway (checksum will self-guard): $o"
                     fi
                 fi
+            fi
 
-                { find "$o" -printf "%T@ %A@ %C@ %i %M %n %s %u %g %m %p//|%l\0" 2>/dev/null; } |
-                while IFS= read -r -d '' record; do
-                    [[ -z "$record" ]] && continue
+            { find "$o" -printf "%T@ %A@ %C@ %i %M %n %s %u %g %m %p//|%l\0" 2>/dev/null; } |
+            while IFS= read -r -d '' record; do
+                [[ -z "$record" ]] && continue
 
-                    pblk "$record" "$output_file" "/dev/null" "$cdir" "$datadict" "$CACHE_F" $CSZE "$key" $event "$debug_log" "$pblk_log_file"
+                pblk "$record" "$output_file" "/dev/null" "$cdir" "$datadict" "$CACHE_F" $CSZE "$key" $event "$debug_log" "$pblk_log_file"
 
-                done
-
-            ) &
-            while (( $(jobs -r | wc -l) >= MAX_JOBS )); do
-                wait -n 2>/dev/null || sleep 0.1
             done
 
-        else
-            log_lineout $debug_log $debug_file "inotify found excluded by matching skipped. for $o"
-        fi
+        ) &
+        while (( $(jobs -r | wc -l) >= MAX_JOBS )); do
+            wait -n 2>/dev/null || sleep 0.1
+        done
+
      else
         log_lineout $debug_log $debug_file "inotify file not found or parsing error. for $o"
     fi
