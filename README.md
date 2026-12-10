@@ -1,5 +1,7 @@
 currently updating to v6.8 <br><br>
 
+This is kept up to date but is currently not a main release and is in developement.
+
 see [trials](https://github.com/dreadwrr/Developer-buddy/tree/b17e58401d68fda72f42b8cb7ea270f44961c90c/trials) to build b2ent md5ent <br>
 requires: <br>
 python-magic <br>
