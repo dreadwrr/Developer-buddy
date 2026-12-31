@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# launcher script for recentchanges			recentchanges v6.8		12/31/2026
+app_install="/usr/local/recent-changes"
+. "$app_install"/rntchangesfunctions
+res=1	;	USR=$(whoami)
+case "$1" in
+    -v|--version|-h|--help|help|-help)
+        exec python3 "$app_install/version_query.py" "$1"
+        ;;
+esac
+if [ $USR != "root" ]; then
+    setup_exports $1
+    sudo -n -v || echo "Please enter your root password below"
+    # sudo -k  # clears credentials for regular sudo commands
+    # exec sudo XDG_CONFIG_HOME="$XDG_CONFIG_HOME" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" LAUNCHED_NON_ROOT="$LAUNCHED_NON_ROOT" -- "$0" $USR "$PWD" $1 "$2" $3  # change for working with
+    # su - root -s /bin/bash -c 'export XDG_CONFIG_HOME="$1" ; export XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" ; export LAUNCHED_NON_ROOT="$2" ; exec "$3" "$4" "$5" "$6" "$7" "$8"' _ "$XDG_CONFIG_HOME" "$LAUNCHED_NON_ROOT" "$0" "$USR" "$PWD" "$1" "$2" "$3"
+
+    #sudo env \
+    #    DISPLAY="$DISPLAY" \
+    #    XAUTHORITY="$XAUTHORITY" \
+    #    CMD_LINE="$CMD_LINE" \
+    #    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+    #    XDG_STATE_DIR="$XDG_STATE_DIR" \
+    #    LAUNCHED_NON_ROOT="$LAUNCHED_NON_ROOT" \
+    #    -- "$0" "$USR" "$PWD" "$1" "$2" "$3"
+
+    sudo su - -c "
+    export DISPLAY='$DISPLAY'
+    export XAUTHORITY='$XAUTHORITY'
+    export XDG_CONFIG_HOME='$XDG_CONFIG_HOME'
+    export XDG_RUNTIME_DIR='$XDG_RUNTIME_DIR'
+    export LAUNCHED_NON_ROOT='$LAUNCHED_NON_ROOT'
+    '$0' $USR '$PWD' $1 '$2' $3"
+    # res=$?
+    # output_results
+    exit
+fi
+
+if [ -z "$LAUNCHED_NON_ROOT" ]; then
+    echo "$0 query and text editor cant be run as root. comment out this line if always run as root" && exit 0
+    setup_exports $1
+    python3 "$app_install"/rntchanges.py $USR "$PWD" "$@"
+    # res=$?
+    # output_results
+fi
+
+python3 "$app_install"/rntchanges.py "$@"
+
