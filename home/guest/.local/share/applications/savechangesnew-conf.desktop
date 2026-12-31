@@ -2,7 +2,7 @@
 Categories=Network;
 Comment[en_US]=Opens the config directory
 Comment=Opens the config directory
-Exec=xdg-open /usr/local/save-changesnew/config
+Exec=xdg-open /usr/local/recent-changes/config
 GenericName[en_US]=Savechangesnew
 GenericName=Savechangesnew-conf
 Icon=folder
