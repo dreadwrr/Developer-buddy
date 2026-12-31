@@ -62,5 +62,6 @@ New updates to save-changesnew: <br>
 Released v1.2.6-py1 with finalized, inotify wait and other features!<br><br>
 
 ![Logo](https://i.imgur.com/sbZa1r3.png)
-
+<!--
 ![Alt text](https://i.imgur.com/tKW7UEe.png)
+-->
