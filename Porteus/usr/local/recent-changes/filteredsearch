@@ -1,0 +1,5 @@
+#!/bin/bash
+#      recentchanges search        filtered     recentchanges v6.8    12/12/2026
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"  # /usr/local/recentchanges
+CONFIG_FILE="/opt/developerbuddy/recentchanges" ; [[ ! -f "$CONFIG_FILE" ]] && { echo missing config file set CONFIG_FILE= in "$SCRIPT_PATH"/filteredsearch ; exit 1 ; }
+/opt/developerbuddy/recentchanges "$@" "inv"
