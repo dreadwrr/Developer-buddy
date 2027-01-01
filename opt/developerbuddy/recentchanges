@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# launcher script for recentchanges			recentchanges v6.8-py		12/31/2026
+# launcher script for recentchanges			recentchanges v6.8		12/31/2026
 app_install="/usr/local/recent-changes"
 . "$app_install"/rntchangesfunctions
 res=1	;	USR=$(whoami)
