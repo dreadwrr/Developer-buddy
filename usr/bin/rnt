@@ -1,8 +1,8 @@
-#!/bin/sh
+#!/usr/bin/env bash
 #      recentchanges search        filtered     recentchanges v6.8-py
-
 #CONFIG_FILE=$( sed -n 's/.*app_install="\([^"]*\)".*/\1/p' $CONFIG_FILE)
 #CONFIG_FILE=$( grep -Fm 1 "app_install=" "$CONFIG_FILE" | awk -F'"' '{print $2}')
 # or
-CONFIG_FILE="/opt/developerbuddy/recentchanges" ; [ ! -f "$CONFIG_FILE" ] && { echo "missing config file set CONFIG_FILE= in $0" ; exit 1 ; }  # { echo "missing config file set CONFIG_FILE= in $SCRIPT_PATH/filteredsearch" ; exit 1 ; }
+CONFIG_FILE="/opt/developerbuddy/recentchanges" ; [ ! -f "$CONFIG_FILE" ] && { echo "missing config file set CONFIG_FILE= in $0" ; exit 1 ; }
 "$CONFIG_FILE" "$@" "inv"  # /opt/developerbuddy/recentchanges
+
