@@ -668,14 +668,12 @@ fi
 
 findrootfolder() {
 local y=0
-appname=$xzmname
-# FLTOUT="/tmp/${appname}ItemsFilteredout"
 
 test -e "/tmp/${appname}.xzm" && rm "/tmp/${appname}.xzm"
 rm "/tmp/"*"_xdata" 2> /dev/null
 
 rlt=$( validprogram $SVFOLDERS)
-if [ "$rlt" == "/" ]; then echo Fatal error. exiting. && exit 1 ; fi
+if [ "$rlt" == "/" ]; then echo "Fatal error. exiting." && exit 1 ; fi
 if [ "$rlt" != "" ]; then
 
     # cat $SVFILES | grep "$rlt" > $RECENTAPP  # original but required rereading to populate array
@@ -707,7 +705,7 @@ if [ "$rlt" != "" ]; then
         fi
 
         cp $RECENTAPP "/tmp/${appname}_xdata" ; echo $BRAND >> "/tmp/${appname}_xdata"
-        cp $UPDATE "/tmp/${appname}Transferlog"
+
         sort -o $RECENTAPP $RECENTAPP
         cat $SORTCOMPLETE | grep -Ff $RECENTAPP | tee $TMPCOMPLETE > /dev/null
 
@@ -775,7 +773,7 @@ if [ "$rlt" != "" ]; then
             filename="$appname"
         fi
         fn=$(printf '%b' "$filename") ; fn=$(basename "$fn") ; fn=$(sed -E 's/(.*)\.[^./]{3,4}$/\1/' <<< "$fn") ; fn="${fn// /_}"  # fn=$( echo "$fn" | sed -e 's/\...$//' -e 's/\....$//' -e 's/ /_/g')
-        if [ "$fn" != "$appname" ]; then mv "/tmp/${appname}.xzm" "/tmp/${fn}.xzm" ; mv "/tmp/${appname}_xdata" "/tmp/${fn}_xdata" ; fi
+        if [ "$fn" != "$appname" ]; then mv "/tmp/${appname}.xzm" "/tmp/${fn}.xzm" ; mv "/tmp/${appname}_xdata" "/tmp/${fn}_xdata" ; test -e "$err_file" && chown $USR "$err_file" && mv "$err_file" "/tmp/${fn}Transferlog" ; fi
         chown $USR "/tmp/${fn}.xzm"
         chown $USR "/tmp/${fn}_xdata"
     fi

@@ -40,6 +40,11 @@ archivesrh=$9
 cmode=${10}
 autooutput=${11}
 
+# init some variables
+appname=$xzmname
+err_file="/tmp/${appname}Transferlog"
+# FLTOUT="/tmp/${appname}ItemsFilteredout"
+
 chown root:root -R $ptmp
 chmod 755 $ptmp
 mkdir $tmp
@@ -70,9 +75,7 @@ while IFS= read -r x; do
 done < $RECENT
 unset IFS
 
-[[ -s $tfile ]] && cat $tfile >> $UPDATE
-test -e $tfile && rm $tfile
-echo $BRAND >> $UPDATE
+[[ -s $tfile ]] && { cat $tfile ; echo $BRAND ; } >> $UPDATE && cp $UPDATE $err_file && rm $tfile
 
 find $tmp$workdir -not -type d -print0 > $SVFILES
 
@@ -101,7 +104,7 @@ if [ "$validrlt" == "true" ]; then
     #else
     #    cyan " Total pull range: ""${endtm}"
     #    cyan "$chxzm  including a file manifest" ; echo
-    fi
+    #fi
 else
     cyan "There were no files to grab." ; echo
 fi
