@@ -1,4 +1,4 @@
-currently updating to v6.8 <br><br>
+currently updating to v6.8-py <br><br>
 
 This will be kept up to date but is currently not a main release and is in developement.
 
