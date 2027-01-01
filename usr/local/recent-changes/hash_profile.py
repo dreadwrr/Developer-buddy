@@ -5,7 +5,6 @@ import sqlite3
 import sys
 import sysprofile
 from pathlib import Path
-from config import load_toml
 from config import update_toml_setting
 from configfunctions import get_config
 from dirwalkerfunctions import get_relavant_mounts
@@ -89,4 +88,3 @@ if __name__ == "__main__":
         sys.exit(0)
 
     sys.exit(main(*sys.argv[1:13]))
-

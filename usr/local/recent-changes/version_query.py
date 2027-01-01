@@ -4,14 +4,14 @@ import sys
 def get_vrn(flg):
     if flg in ("-v", "--version"):
 
-        print("version 6.8-py")
+        print("version 6.8")
         print
         print("recentchanges aka Developer buddy")
         print
         return 0
 
     elif "help" in flg or flg == "-h":
-        print("version 6.8-py")
+        print("version 6.8")
         print()
         print("recentchanges aka Developer buddy")
         print()

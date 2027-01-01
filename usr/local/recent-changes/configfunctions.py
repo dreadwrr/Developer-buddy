@@ -2,6 +2,7 @@ import getpass
 import os
 import pwd
 import shutil
+import subprocess
 from pathlib import Path
 from config import load_toml
 
@@ -117,7 +118,6 @@ def get_config(appdata_local=None, user=None):
     config_local = appdata_local / "config"
     toml_file = config_local / "config.toml"
 
-
     if appdata_local:
         default_conf = appdata_local / "config" / config_copy
     else:
@@ -146,22 +146,14 @@ def get_config(appdata_local=None, user=None):
     # os.makedirs(config_local, mode=0o755, exist_ok=True)
     # toml_file = config_local / "config.toml"
 
-    #if toml_missing and default_conf.is_file():
-    #    shutil.copy(default_conf, toml_file)
-    #elif toml_missing:
-    #    raise ValueError(f"No default configuration found at {default_conf}.")
-
-    # if first_time_setup:
-    #     ensure_default_utils()
-
-    config = get_toml(toml_file, appdata_local, config_copy, "config.toml", "configuration", user, uid, gid, first_time_setup=True)
+    config = get_toml(toml_file, default_conf, "config.toml", "configuration", user, uid, gid, first_time_setup=True)
 
     xdg_runtime = get_xdg_runtime(uid)
     return config, toml_file, home_dir, xdg_config, xdg_runtime, xdg_state, user, uid, gid
     # raise FileNotFoundError(f"Unable to find config.toml config file in {config_local}")
 
 
-def get_toml(toml_file: Path, appdata_local: Path, default_file: str, config_name: str, name: str, user: str, uid: int, gid: int, first_time_setup=False) -> tomlkit.TOMLDocument | bool | None:
+def get_toml(toml_file: Path, default_toml: Path, config_name: str, name: str, user: str, uid: int, gid: int, first_time_setup=False) -> dict | bool | None:
     '''
         if the toml is not found copy default and try again '''
     config = load_toml(toml_file)
@@ -169,7 +161,6 @@ def get_toml(toml_file: Path, appdata_local: Path, default_file: str, config_nam
     if config is False:
         if first_time_setup:
             ensure_default_utils()  # if config file is missing its a good time to check for first time setup or requirements
-        default_toml = appdata_local / "config" / default_file
         if default_toml.is_file():
             shutil.copy(default_toml, toml_file)
             config = load_toml(toml_file)
@@ -181,4 +172,3 @@ def get_toml(toml_file: Path, appdata_local: Path, default_file: str, config_nam
             # raise FileNotFoundError(f"Unable to find {config_name} config file in {config_local}")
             print("No default", name, "found at", default_toml)
     return config
-

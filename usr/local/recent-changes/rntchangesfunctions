@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#   Developer buddy 6.7 core                                               11/21/2026
+#   Developer buddy 6.8 core                                               12/31/2026
 [[ -z $SCRIPT_PATH ]] && SCRIPT_PATH=$app_install
 [[ -z $SCRIPT_PATH ]] && SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_PATH"/inotifyfunctions
@@ -54,18 +54,59 @@ k="${k//\\ap0A/$'\n'}" ; k="${k//\\ap0D/$'\r'}" ; k="${k//\\ap09/$'\t'}" ; k="${
 printf '%s' "$k"
 }
 
+# gpg 1.4.23 and gpg-agent 2.1.11
+# in /opt/developerbuddy/recentchanges start daemon
+#if ! gpg-connect-agent /bye >/dev/null 2>&1; then
+#    green "Starting gpg-agent..."
+#    eval "$(gpg-agent --daemon)"
+#    AGENT_PID=$(pgrep -u root -n gpg-agent)
+#    export GPG_TTY=$(tty)
+#    export GPG_AGENT_INFO=/root/.gnupg/S.gpg-agent:0:1
+#fi
+# optionally kill daemon after
+#if [ -n "$AGENT_PID" ]; then kill "$AGENT_PID"; fi
+#
+#if which expect > /dev/null 2>&1; then # is expect installed?
+#    echo "Use expect. And run the keygen file for 5.01. Remember to remove passphrase after from file."
+#else
+#    echo "Expect not installed."
+#fi
+#echo
+# manually
+#sudo su
+#gpg --gen-key
+#1
+#4096
+#0
+#y
+#John r
+#john.r@email.com     <---------   has to match recentchanges  email in config /opt/developerbuddy/recentchanges
+#na
+#O
+#echo "If using gpg 1.4 a key can be made by installing expect and running the keygen file. Then erase the passphrase you entered in the file from the file."
+#echo "In order for it to work with this script the keypair then has to be exported to root with:"
+#echo "gpg --export-secret-keys --armor email > key.asc"
+#echo "then sudo su and  as root"
+#echo  "gpg --import key.asc"
+#echo " gpg --edit-key email  . then set  True, 5, y, quit to trust the key"
 remove_gpg() {
 local files=("$home_dir/.local/share/recent-changes/recent.gpg" "$home_dir/.local/share/recent-changes/ctimecache.gpg" "$home_dir/.local/share/recent-changes/flth.csv")
-# local files=("$app_install/recent.gpg" "$app_install/ctimecache.gpg" "$app_install/flth.csv")
+# test -d "$home_dir" && find "$home_dir" -maxdepth 1 -type f -name '*.gpg' -exec sudo rm -f -- {} +
 # if [[ $USR == "root" ]]; then rm -f "${files[@]}" 2> /dev/null; else sudo rm -f "${files[@]}" 2> /dev/null; fi
+#for file in "$home_dir/.local/share/recent-changes/recent.gpg" "$home_dir/.local/share/recent-changes/ctimecache.gpg" "$home_dir/.local/share/recent-changes/flth.csv"
+#    [ -f "$file" ] || continue
+#    rm -f "$file" 2> /dev/null
+#done
 rm -f "${files[@]}" 2> /dev/null
 }
 generatekey() {
+    [[ -z "$name" ]] && echo "check config parse in setup_exports gpg name missing quitting" && exit 1
     # 5.1 porteus   GPG 2.x+ generate key but if 5.01 may not have GPG2
     local xopt=$(mktemp -d /tmp/tmpda.XXXXXX)
     # if command -v gpg2 >/dev/null 2>&1 || gpg --version | grep -qiE "gnupg.*2|\(GnuPG\) 2"; then
     if gpg --version | grep -qiE "gnupg.*2|\(GnuPG\) 2" ; then
         read -sp "Enter passphrase for new GPG key: " p
+# $name
 cat > $xopt/keyparams.conf <<EOF
 %echo Generating a GPG key
 Key-Type: RSA
@@ -92,7 +133,7 @@ EOF
 
         test -d "$xopt" && rm -rf "$xopt"
 
-        remove_gpg
+        [[ -n "$home_dir" && "$home_dir" != "/" ]] && remove_gpg  # [ -n "$home_dir" ] && [ "$home_dir" != "/" ] && remove_gpg
 
         echo "GPG key generated for $email."
     else
@@ -128,7 +169,7 @@ setup_exports() {
     [[ "$1" = "query" ]] && { python3 "$app_install"/query.py $USR ; exit ; }
 
     local pst_data cache_f dbtarget
-    local config_home="$app_install/config"				;	local config_default="$config_home/config (copy).toml"
+    local config_home="$app_install/config"         ;   config_default="$config_home/config (copy).toml"
 
     home_dir=""
     tomlf="$config_home/config.toml"
@@ -163,15 +204,31 @@ setup_exports() {
     # eval "$output"
     LAUNCHED_NON_ROOT=$USR
     checkxdg "$XDG_RUNTIME_DIR" $USR
-    
+
+    # result=$(awk -F'"' '/^(email|name)[[:space:]]*=/ {print $2; if (/^name/) exit}' "$tomlf")
+#IFS='
+#'
+    #set -f
+    #set -- $result
+    #email=$1
+    #name=$2
+    #unset IFS
+    # or
+    #email=$(printf '%s\n' "$result" | awk 'NR==1')
+    #name=$(printf '%s\n' "$result" | awk 'NR==2')
+
+    #
     #email=$( grep -Fm 1 "email = " "$tomlf" | awk -F'"' '{print $2}')
+    #name=$( grep -Fm 1 "name = " "$tomlf" | awk -F'"' '{print $2}')
+    # or
     while IFS= read -r x || [ -n "$x" ]; do
-        [[ -z "$x" || "$x" == \#* || "$x" == \[* ]] && continue  # || "$x" == [[:space:]]* # skip unnecessary lines
+        # [[ -z "$x" || "$x" == \#* || "$x" == \[* ]] && continue  # || "$x" == [[:space:]]* # skip unnecessary lines
         case "$x" in
-            email*)     email=${x#*\"}; email=${email%%\"*} ;;
-            name*)      name=${x#*\"}; name=${name%%\"*} ;;
-            dspEDITOR*) dspEDITOR=${x#*\"}; dspEDITOR=${dspEDITOR%%\"*} ;;
-            dspPATH*)   dspPATH=${x#*\"}; dspPATH=${dspPATH%%\"*} ;;
+            ''|\#*|\[* ) continue ;;
+            email*) email=${x#*\"}; email=${email%%\"*} ;;
+            name*) name=${x#*\"}; name=${name%%\"*} ; break ;;
+            #dspEDITOR*) dspEDITOR=${x#*\"}; dspEDITOR=${dspEDITOR%%\"*} ;;
+            #dspPATH*)   dspPATH=${x#*\"}; dspPATH=${dspPATH%%\"*} ;;
         esac
     done < $tomlf
 
@@ -179,11 +236,13 @@ setup_exports() {
 
     pst_data="$home_dir/.local/share/recentchanges"
     home_dir=$pst_data  # change to this for recentchanges reset for removing persistent data
-    if ! gpg --list-keys | grep -q $email; then generatekey ; fi  # setup key for user
 
-    mkdir --parents $pst_data
+    if ! gpg --list-keys | grep -q $email; then generatekey ; fi  # setup key pair for user
+
+    # mkdir --parents $pst_data
     cache_f="$pst_data/ctimecache.gpg"
     dbtarget="$pst_data/recent.gpg"
+
     start_user_agent $cache_f $dbtarget $tomlf || exit $?  # Warm the user gpg agent for root to prevent inappropriate ioctl for device in case pinentry tty or curses is used
 }
 
@@ -269,6 +328,29 @@ output_results() {
     if [[ $res -eq 0 ]]; then test -f $file_out && var=$( cat $file_out) && display "$var" ; fi  # test -f $file_out && rm $file_out
     exit $res
 }
+
+updateconfig() {
+config_file="$1" ; option="$2" ; value="$3" ; set_to="true"
+[[ ! -f $config_file ]] && echo "Error unabled to locate configfile: $config_file and update setting" && exit 1
+[[ "$value" = "true" ]] && set_to="false"
+zz=$(grep -Fm1 "$option =" $config_file | cut -d'=' -f2 | tr -d ' ')
+if [ -n "$zz" ] && [ "$zz" != "$set_to" ]; then sed -i "s/^${option} = ${value}/${option} = ${set_to}/" $config_file ; fi
+echo "config file $config_file Sucessfully updated"
+}
+
+#getpath() {
+## because it could be called by symlink resolve physical path ie so its not /usr/bin/
+#source=$1
+#while [ -L "$source" ]; do
+#    dir=$(cd -P "$(dirname "$source")" && pwd)
+#    source=$( readlink "$source")
+#    case $source in
+#        /*) ;;
+#        *) source=$dir/$source ;;
+#    esac
+#done
+#SCRIPT_PATH=$(cd "$(dirname "$source")" && pwd)  # /usr/local/bin
+#}
 
 upt_cache() {
 local inode=$1

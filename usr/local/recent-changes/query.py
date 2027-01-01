@@ -11,7 +11,6 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from math import sin, cos, atan2, pi
 from pathlib import Path
-from config import load_toml
 from config import update_toml_setting
 from configfunctions import find_install
 from configfunctions import get_config
@@ -1157,4 +1156,3 @@ if __name__ == "__main__":
         sys.exit(0)
 
     sys.exit(main(*sys.argv[1:3]))
-

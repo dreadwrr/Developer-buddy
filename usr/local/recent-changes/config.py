@@ -1,11 +1,8 @@
-import os
-import subprocess
-import sys
 import tomllib
 
 
 def load_toml(conf_path):  # tomllib standard library. does not preserve commenting**
-    #if not conf_path.is_file():
+    # if not conf_path.is_file():
     #    print("Unable to find config file:", conf_path)
     #    sys.exit(1)
     try:
@@ -19,7 +16,6 @@ def load_toml(conf_path):  # tomllib standard library. does not preserve comment
         print(f"Failed to parse TOML: {e}")
         # sys.exit(1)
         return None
-
 
 
 def update_toml_setting(keyName, settingName, newValue, filePath):
@@ -76,25 +72,4 @@ def update_toml_setting(keyName, settingName, newValue, filePath):
         raise
 
 
-def update_config(config_file, setting_name, old_value, quiet=False, lclhome=None):
-    """ use sed to update a file """
-    script_file = "updateconfig.sh"
-    script_path = "/usr/local/recent-changes/" + script_file
-    if lclhome:
-        script_path = os.path.join(lclhome, script_file)
-    cmd = [
-        script_path,
-        str(config_file),
-        setting_name,
-        old_value
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode == 0:
-        if not quiet:
-            print(result)
-    else:
-        print(result)
-        print(f'Bash script failed {script_path}. error code: {result.returncode}')
-
 # end Toml
-

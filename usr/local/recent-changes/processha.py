@@ -136,4 +136,3 @@ def processha(rout, absent, diffnm, cerr, flsrh, argf, parsed_PRD, escaped_user,
 
     if os.path.exists(cerr):
         filter_output(cerr, escaped_user, 'Warning', 'Suspect', 'yellow', 'red', 'elevated', supbrwLIST, suppress_browser, suppress)
-

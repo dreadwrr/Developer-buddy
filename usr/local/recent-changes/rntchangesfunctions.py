@@ -1,4 +1,4 @@
-# developer buddy v6.8 core                     12/12/2026
+# developer buddy v6.8 core                     12/31/2026
 import base64
 import glob
 import magic
@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 from filter import _filter
+from config import update_toml_setting
 from pyfunctions import cprint
 from pyfunctions import escf_py
 from pyfunctions import suppress_list
@@ -67,7 +68,7 @@ def get_runtime_exclude_list(usrDIR, moduleNAME, user, file_out, flth, dbtarget,
     # ad_results = os.path.join("/tmp", f'{moduleNAME}x')
     download_results = os.path.join(usrDIR, f'{moduleNAME}x')
 
-    #if not gnupg_home:
+    # if not gnupg_home:
     #    gnupg_home = os.environ.get("GNUPGHOME")
     gnupg_one = f"/home/{user}/.gnupg/random_seed"
     gnupg_two = "/root/.gnupg/random_seed"
@@ -83,7 +84,7 @@ def get_runtime_exclude_list(usrDIR, moduleNAME, user, file_out, flth, dbtarget,
         cache_f,
         log_path
     ]
-    #if gnupg_home:
+    # if gnupg_home:
     #    excluded_list += [str(gnupg_home)]
     # for entry in old_searches:
     #     excluded_list.append(entry)
@@ -255,11 +256,11 @@ def resolve_editor(dspEDITOR, dspPATH, toml_file):
                 return dspEDITOR, "/usr/bin/" + dspEDITOR
 
         dspEDITOR = None
-        # print(f"Couldnt find {dspEDITOR} in path. continuing without editor")
-        # update_toml_setting('display', "dspEDITOR", "false", toml_file)
+
         print(f"Couldnt find {dspEDITOR} in path or in default /usr/bin please specify dspEDITOR or dspPATH: {toml_file}")
         # update_toml_values({'display': {'dspEDITOR': False}}, toml_file)  # qt
-        update_toml_setting('display', "dspEDITOR", "False", toml_file)
+        update_toml_setting('display', "dspEDITOR", False, toml_file)
+
     return dspEDITOR, None
 
 
@@ -854,35 +855,6 @@ def build_tsv(sortcomplete, tmpopt, logf, rout, created, escaped_user, outpath, 
     return True
 
 
-def postop(all_data, usrDIR, toml, lclhome=None):
-
-    log = '/tmp/log.log'
-
-    with open(log, 'w', encoding="utf-8") as file2:
-        for entry in all_data:
-            fixed_fields = " ".join(str(field) for field in entry[:-1])
-            line = f"{fixed_fields}\t{entry[-1]}"
-            file2.write(line + "\n")
-
-    script_file = "postop.sh"
-    script_path = "/usr/local/recent-changes/" + script_file
-    if lclhome:
-        script_path = os.path.join(lclhome, script_file)
-    cmd = [
-        script_path,
-        log,
-        usrDIR,
-        str(toml)
-    ]
-    script_dir = os.path.dirname(script_path)
-    result = subprocess.run(cmd, cwd=script_dir, capture_output=True, text=True)
-    print(result.stdout)
-
-    if result.returncode == 1:
-        print("Post op failed")
-        return 1
-
-
 def encode_link(filename, sym, target):
     if sym == 'y' and target:
 
@@ -895,62 +867,3 @@ def encode_link(filename, sym, target):
         except OSError:
             print("postop skipped error encoding symlink target, file:", filename)
     return None
-
-
-def run_doctrine(appdata_local, usrDIR, sortcomplete, tmpopt, logf, rout, toml_file, escaped_user, method, fmt):
-    '''
-        not currently used.
-        purpose to subprocess to bash for file --mime-type and other shell buildins '''
-    if method != "rnt":
-        if logf is tmpopt:
-            sortcomplete = filter_lines_from_list(sortcomplete, escaped_user)
-
-    # Check if it was a copy
-    copy_paths = set()
-    created_paths = set()
-
-    if rout:
-        for line in rout:
-            parts = line.split(maxsplit=5)
-            if len(parts) < 6:
-                continue
-            action = parts[0]
-            if action in ("Deleted", "Nosuchfile"):
-                continue
-            if action == "Copy":
-                full_path = parts[5]
-                copy_paths.add(full_path)
-            elif action == "Created":
-                full_path = parts[5]
-                created_paths.add(full_path)
-
-    all_data = []
-    for record in sortcomplete:
-
-        if len(record) < 19:
-            logging.debug("An entry for postop was short less than 16. record: %s", record)
-            continue
-
-        mtime = record[0].strftime(fmt)  # 1 2
-        changetime = record[2] if record[2] else "None None"  # 3 4
-        atime = record[4] if record[4] else "None None"  # 5 6
-        mtyp = record[7]  # 7
-        filesize = record[8]   # 8
-        sym = record[9]   # 9
-        user = record[10]   # 10
-        group = record[11]   # 11
-        cam = record[13]  # 12
-        target = encode_link(record[18], sym, record[14])  # 13
-        lastmodified = record[15] if record[15] else "None None"    # 14 15
-        is_copy = "y" if record[18] in copy_paths else "None"       # 16
-        is_created = "y" if record[18] in created_paths else "None"       # 17
-        file_path = record[18]                                      # 18
-        # inode = record[3]
-        # checksum = record[5]
-        # mode = record[12]
-        # target = record[14]
-        # hardlink = record[16]
-        # usec_zero = record[17]
-        all_data.append((mtime, changetime, atime, mtyp, filesize, sym, user, group, cam, target, lastmodified, is_copy, is_created, file_path))
-
-    postop(all_data, usrDIR, toml_file, appdata_local)

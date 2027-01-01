@@ -38,8 +38,6 @@ import tempfile
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from config import load_toml
-from config import update_toml_setting
 from configfunctions import find_install
 from configfunctions import get_config
 from dirwalkerfunctions import get_base_folders
@@ -252,12 +250,10 @@ def main(argone, argtwo, usr, pwrd, argf="bnk", method=""):
         os.makedirs(usrDIR, mode=0o755, exist_ok=True)
 
     TAIL = []
-    #if basedir != '/':
-    #    basedir, is_porteus = check_basedir(basedir, ch, TAIL)  # experiment with using changes as target for search but no difference left in for debugging purposes
 
     # build TAIL. experiment using changes as target for search
     # basedir = "/mnt/live/memory/changes"
-    basedir, is_porteus = check_basedir(basedir, ch, TAIL, has_changes)
+    basedir, is_porteus = check_basedir(basedir, ch, TAIL)
 
     # basedir = "/"  # original
     F = ["find", basedir, "-xdev"]  # what is on the device
@@ -572,7 +568,7 @@ def main(argone, argtwo, usr, pwrd, argf="bnk", method=""):
             if flsrh:
                 flnm = f'xNewerThan_{parseflnm}{argone}'
                 flnmdff = f'xDiffFromLast_{parseflnm}{argone}'
-                temp_flnm =  f"{moduleNAME}xSystemTmpfiles{parseflnm}{argone}"
+                temp_flnm = f"{moduleNAME}xSystemTmpfiles{parseflnm}{argone}"
             elif argf == "filtered":
                 flnm = f'xFltchanges_{argone}'
                 flnmdff = f'xFltDiffFromLastSearch_{argone}'
@@ -703,14 +699,16 @@ def main(argone, argtwo, usr, pwrd, argf="bnk", method=""):
             if postop:
 
                 try:
+
                     outpath = os.path.join(usrDIR, tsv_doc)
-                    # run_doctrine(appdata_local, usrDIR, sortcomplete, tmpopt, logf, rout, toml_file, escaped_user, method, fmt)
+
                     if build_tsv(sortcomplete, tmpopt, logf, rout, created, escaped_user, outpath, method, fmt):
-                        # change_perm(outpath, uid, gid)
+
                         cprint.green(f"File doctrine.tsv created {usrDIR}/{tsv_doc}")
                     if os.path.isfile(outpath):
                         change_perm(outpath, uid, gid)
                     # else:
+                    #     from config import update_toml_setting
                     #     update_toml_setting('diagnostics', "postop", False, toml_file)
                     #     # update_config(toml_file, "postop", "true", quiet=True)  # avoid spawning process
 
@@ -840,4 +838,3 @@ def main_entry(argv):
     ]
 
     sys.exit(main(*calling_args))
-
