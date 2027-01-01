@@ -1,5 +1,6 @@
+import logging
 import os
-# 06/21/2026
+# 01/01/2027
 
 # Globals
 MOUNT_FOLDERS = ("mnt",  "media")  # list any other base mount folders here. these could have files or files in folders that are not mount points
@@ -199,3 +200,21 @@ def get_extension_tup(extension):
         else:
             is_noextension = True
     return tuple(extn_set), is_noextension, is_shared
+
+
+class ErrorHandler:
+    """ for os.walk """
+    def __init__(self, logger=None):
+        self.logger = logger if logger else logging
+
+    def __call__(self, error):
+        if isinstance(error, PermissionError):
+            self.logger.debug(
+                "os.walk Permission denied: %s, skipping...",
+                getattr(error, "filename", None)
+            )
+        elif isinstance(error, OSError):
+            self.logger.debug("os.walk Error accessing in a root folder: %s", error)
+        else:
+            self.logger.debug("os.walk Unexpected error: %s", error)
+            raise error

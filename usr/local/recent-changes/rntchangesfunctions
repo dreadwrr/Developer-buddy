@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#   Developer buddy 6.8 core                                               12/31/2026
+#   Developer buddy 6.8 core                                               01/01/2027
 [[ -z $SCRIPT_PATH ]] && SCRIPT_PATH=$app_install
 [[ -z $SCRIPT_PATH ]] && SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_PATH"/inotifyfunctions
@@ -663,120 +663,6 @@ if [ -e "$cFILE" ] && [ -f "$cFILE" ]; then
     fi
 else
     log_lineout $debug_log $debug_file "change time: $itime and mtime: $mtime , pblk Nosuchfile line $cur_line"
-fi
-}
-
-findrootfolder() {
-local y=0
-
-test -e "/tmp/${appname}.xzm" && rm "/tmp/${appname}.xzm"
-rm "/tmp/"*"_xdata" 2> /dev/null
-
-rlt=$( validprogram $SVFOLDERS)
-if [ "$rlt" == "/" ]; then echo "Fatal error. exiting." && exit 1 ; fi
-if [ "$rlt" != "" ]; then
-
-    # cat $SVFILES | grep "$rlt" > $RECENTAPP  # original but required rereading to populate array
-    while IFS= read -r f; do
-        arrfiles=("${arrfiles[@]}" "${f##*/}")
-        echo "$f"
-        (( y++ ))
-    done < <(grep "$rlt" $SVFILES) > $RECENTAPP  # files after finding root
-
-    cat $SVFILES | grep -v "$rlt" > $RSYNCEXCL  # every other file but our files
-
-    echo $BRAND >> $SVFILES
-
-    k=$( head -n1 $SVFILES | grep "MDY")
-
-    # Are there files
-    if [ -z "$k" ]; then
-
-        find $tmp$workdir -type d -empty -delete
-
-        # can create an exclude file for mksquashfs
-        # leave any file that has new line or carriage return in the name by not unescaping them
-        # while IFS= read -r p || [ -n "$p" ]; do p="${p#/}" ; p="${p//\\ap22/\"}" ; p="${p//\\ap5c/\\}" ; echo "$p" >> $tfile ; done < $RSYNCEXCL
-
-        cd $tmp$workdir || exit
-        srcpath="${rlt#/}"
-        if mksquashfs $srcpath "/tmp/${appname}.xzm" -comp $cmode -no-strip; then  # -ef $tfile
-            validrlt="true"
-        fi
-
-        cp $RECENTAPP "/tmp/${appname}_xdata" ; echo $BRAND >> "/tmp/${appname}_xdata"
-
-        sort -o $RECENTAPP $RECENTAPP
-        cat $SORTCOMPLETE | grep -Ff $RECENTAPP | tee $TMPCOMPLETE > /dev/null
-
-        endtm=$( gettime "$TMPCOMPLETE" "/tmp/${appname}_xdata")
-
-        printf "\n\n" >> "/tmp/${appname}_xdata"
-        cat $TMPOPT  | grep -Fvf $RECENTAPP > $TMPCOMPLETE
-
-        r=$( find "$rlt" -not -type d | wc -l)  # system
-
-        # alternative from batch and stat file
-        # y=$(grep -n 'MDY' "/tmp/${appname}_xdata" | head -n 1 | cut -d: -f1)
-        # [[ -n "$y" ]] && y=$(( y - 1 )) || y=0
-        # y=$( wc -l < $RECENTAPP) # copied # moved to loop ln 332
-
-        { echo Root:"$rlt" ; echo "File count: $y" ; echo "System count: "$r ; echo ; echo ; } >> "/tmp/${appname}_xdata"
-
-        (( r > y )) && echo "Status: Possibly missed base directory. Confirm files or package from root folder" >> "/tmp/${appname}_xdata"
-
-        if [ -s $TMPCOMPLETE ]; then { echo ; echo "Items filterout from filtered files."; echo ; cat $TMPCOMPLETE; } >> "/tmp/${appname}_xdata" ; else echo "No items filtered out from filter." >>"/tmp/${appname}_xdata" ; fi
-
-        # save overhead by reading off $RECENTAPP for the names
-        # while IFS= read -r f; do arrfiles=("${arrfiles[@]}" "${f##*/}"); done < $RECENTAPP  # original but moved to loop ln 332
-        echo $BRAND >> $RECENTAPP
-
-        if [ "$autooutput" == "false" ]; then
-            x=${#arrfiles[@]}
-            y=0
-            echo
-            for i in "${arrfiles[@]}" ; do
-                p=$(( y + 1 ))
-                printf "%2d %-40s\t\t" "$p" "$i"
-                (( y++ ))
-                if  [ $(( y % 2 )) -eq 0 ]; then
-                    echo -en "\n"
-                else
-                    if (( y == x )); then
-                        echo -en "\n"
-                    fi
-                fi
-                if (( y > 70 )); then
-                    break
-                fi
-            done
-            echo "Root folder" "${rlt##*/}"
-            echo  "Filename or Selection"
-            read -p $'\n ' usrslc
-            if [ "$usrslc" != "" ]; then
-                if [ "$usrslc" -ge 0 ]  2>/dev/null; then
-                    echo selected "$usrslc"
-                    if [ "${#arrfiles[@]}" -ge "$usrslc" ] && [ "$usrslc" -gt 0 ]; then
-                        filename="${arrfiles[$(( usrslc - 1 ))]}"
-                    else
-                        echo
-                        echo "Using default filename."
-                        filename="$appname"
-                    fi
-                else
-                    filename="$usrslc"  # User
-                fi
-            else
-                filename="$appname"  # Default
-            fi
-        else
-            filename="$appname"
-        fi
-        fn=$(printf '%b' "$filename") ; fn=$(basename "$fn") ; fn=$(sed -E 's/(.*)\.[^./]{3,4}$/\1/' <<< "$fn") ; fn="${fn// /_}"  # fn=$( echo "$fn" | sed -e 's/\...$//' -e 's/\....$//' -e 's/ /_/g')
-        if [ "$fn" != "$appname" ]; then mv "/tmp/${appname}.xzm" "/tmp/${fn}.xzm" ; mv "/tmp/${appname}_xdata" "/tmp/${fn}_xdata" ; test -e "$err_file" && chown $USR "$err_file" && mv "$err_file" "/tmp/${fn}Transferlog" ; fi
-        chown $USR "/tmp/${fn}.xzm"
-        chown $USR "/tmp/${fn}_xdata"
-    fi
 fi
 }
 

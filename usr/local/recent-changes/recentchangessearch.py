@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# entry point for recentchanges.                     v6.8                                                       12/12/2026
+# entry point for recentchanges.                     v6.8                                                       01/01/2027
 #
 #   recentchanges. aka Developer buddy      recentchanges / recentchanges search
 #   Provide ease of pattern finding ie what files to block we can do this a number of ways
@@ -69,7 +69,6 @@ from rntchangesfunctions import find_files
 from rntchangesfunctions import get_runtime_exclude_list
 from rntchangesfunctions import hsearch
 from rntchangesfunctions import logic
-from rntchangesfunctions import porteus_linux_check
 from rntchangesfunctions import removefile
 from rntchangesfunctions import resolve_editor
 from rntchangesfunctions import time_convert
@@ -116,6 +115,7 @@ def main(argone, argtwo, usr, pwrd, argf="bnk", method=""):
     config, toml_file, home_dir, _, xdg_runtime, _, _, uid, gid = get_config(appdata_local, usr)
     if not config:
         sys.exit(1)
+    script_dir = appdata_local / "scripts"
     log_dir = appdata_local / "logs"
     file_out = xdg_runtime / "file_output"  # holds result filename for bash
 
@@ -231,9 +231,11 @@ def main(argone, argtwo, usr, pwrd, argf="bnk", method=""):
     flsrh = False
     filtered = False
     valid_data = False
+    return_early = False
 
     dcr = False  # means to leave open after encrypting
-    is_porteus = False
+
+    # is_porteus = False
 
     flnm = ""
     parseflnm = ""
@@ -390,7 +392,7 @@ def main(argone, argtwo, usr, pwrd, argf="bnk", method=""):
 
         current_time = datetime.now()
         search_start_dt = (current_time - timedelta(minutes=search_time))
-        # logger = logging.getLogger("FSEARCH")
+        logger = logging.getLogger("FSEARCH")
 
         # Main search
 
@@ -525,10 +527,11 @@ def main(argone, argtwo, usr, pwrd, argf="bnk", method=""):
 
         filtered_lines = []
         for entry in sortcomplete:
-            if len(entry) >= 17:
+            if len(entry) > 18:
                 ts_str = entry[0]
-                filepath = entry[18]
-                filtered_lines.append((ts_str, filepath))
+                escf_path = entry[18]
+                filepath = entry[1]
+                filtered_lines.append((ts_str, escf_path, filepath))
 
         tmpopt = filtered_lines
         recent = tmpopt[:]
@@ -545,21 +548,38 @@ def main(argone, argtwo, usr, pwrd, argf="bnk", method=""):
         if sortcomplete:
 
             if method == 'rnt':
+
                 check_stop(stopf)
 
-                if argtwo == "SRC":
-                    if basedir != '/mnt/live/memory/changes':
-                        res = porteus_linux_check(any_version=True)
-                        if res:
-                            is_porteus = True
+                if "SRC" in argtwo:
+                    # if basedir != '/mnt/live/memory/changes':
+                    #     res = porteus_linux_check(any_version=True)
+                    #     if res:
+                    #         is_porteus = True
 
+                    # check
                     if is_porteus:
-                        validrlt = copy_files(recent, recentnul, tmpopt, argone, thetime, argtwo, usr, tempwork, archivesrh, autooutput, xzmname, cmode, fmt, appdata_local)
-                    else:
-                        print("SRC skipped.")
-                        # is_porteus = False
-                        # else:
-                        # validrlt = copy_files(recent, recentnul, tmpopt, argone, thetime, argtwo, usr, tempwork, archivesrh, autooutput, xzmname, cmode, fmt, appdata_local)
+                        root_target, _, validrlt = copy_files(basedir, sortcomplete, tmpopt, argone, thetime, argtwo, usr, uid, gid, tempwork, autooutput, xzmname, cmode, start_dt, end_dt, range_sec, fmt, script_dir, return_early, logger)  # endtm
+
+                        if return_early:
+                            if root_target and validrlt:
+
+                                print("Root:", root_target)
+                                return 0
+                            else:
+                                return 1
+                        else:
+
+                            if validrlt:
+                                cprint.cyan("Your module has been created. in /tmp")
+                                # if argtwo == "SRC":
+                                cprint.cyan(f"{filename}.xzm")
+                                # else:
+                                #     cprint.cyan("Total pull range:", endtm)
+                                #     cprint.cyan(chxzm, "including a file manifest") ; print()
+                            else:
+                                cprint.cyan("There were no files to grab.")
+                            print()
 
             FLBRAND = datetime.now().strftime("MDY_%m-%d-%y-TIME_%H_%M_%S")  # %y-%m-%d better sorting?
 

@@ -1,4 +1,4 @@
-# developer buddy v6.8 core                     12/31/2026
+# developer buddy v6.8 core                     01/01/2027
 import base64
 import glob
 import magic
@@ -9,13 +9,18 @@ import shlex
 import shutil
 import subprocess
 import sys
+from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from filter import _filter
 from config import update_toml_setting
+from dirwalkerfunctions import ErrorHandler
 from pyfunctions import cprint
 from pyfunctions import escf_py
+from pyfunctions import unescf_py
 from pyfunctions import suppress_list
 from pyfunctions import user_path
+
 # Note: For database cacheclear / terminal supression see config.toml
 
 
@@ -617,113 +622,385 @@ def hsearch(oldsort, moduleNAME, flnm):
             break
 
 
-# recentchanges
-def copy_files(recent, recentnul, tmpopt, argone, thetime, argtwo, usr, tempdir, archivesrh, autooutput, xzmname, cmode, fmt, lclhome=None):
+def count_nondirs(path):
+    count = 0
 
-    # recentnul isnt used holds all filepaths from main search in \0 delimited for file transfers
-    # appname = ''
-    tmpopt_out = 'tmp_holding'                           # filtered list
-    # tout_out = 'toutput.tmp'                                 # tout temp file would hold the \0 delimited file names from recentnul
-    sortcomplete_out = 'list_complete_sorted.txt'  # unfiltered used for times only
+    try:
+        with os.scandir(path) as entries:
+            for entry in entries:
+                try:
+                    if entry.is_dir(follow_symlinks=False):
+                        count += count_nondirs(entry.path)
+                    else:
+                        count += 1
+                except OSError:
+                    continue
+    except Exception:
+        pass
+    return count
+
+
+def insetdirectory(BASEDIR, usr):
+    ''' if BASEDIR starts with any set system paths return the count of seperators '''
+    template = {
+        f"/home/{usr}/Downloads/",
+        f"/home/{usr}/Pictures/",
+        f"/home/{usr}/Desktop/",
+        f"/home/{usr}/Documents/",
+        f"/home/{usr}/Music/",
+        f"/home/{usr}/Public/",
+        f"/home/{usr}/Videos/",
+        f"/home/{usr}/",
+        "/bin/",
+        "/etc/",
+        "/lib/",
+        "/lib64/",
+        "/opt/",
+        "/root/",
+        "/sbin/",
+        "/usr/bin/",
+        "/usr/include/",
+        "/usr/lib/",
+        "/usr/lib32/",
+        "/usr/lib64/",
+        "/usr/local/",
+        "/usr/share/",
+        "/usr/src/",
+        "/usr/",
+        "/var/lib/",
+        "/var/local/",
+        "/var/opt/",
+        "/var/run/",
+        "/var/tmp/",
+        "/var/",
+    }
+
+    matches = [d for d in template if BASEDIR.startswith(d)]
+    DEPTH = None
+    if matches:
+        DEPTH = max(matches, key=len).count("/")
+    return DEPTH
+
+
+def valid_program(usr, SVFOLDERS):
+
+    # BASEDIR=$( cat $LOGFILE | uniq -c | sort -sr | head -n 1 | awk '{print $2}')  # BASEDIR = Counter(SVFOLDERS).most_common(1)[0][0]
+    # FCOUNT=$( grep -c "$BASEDIR" $LOGFILE)
+    BASEDIR, FCOUNT = Counter(SVFOLDERS).most_common(1)[0]
+    DEPTH = BASEDIR.count("/")
+
+    z = insetdirectory(BASEDIR, usr)
+    if z:
+        if z == DEPTH:
+            strt = z
+        else:
+            strt = z + 1
+    else:
+        strt = 2
+
+    p = 0
+    CDSTRING = None
+
+    parts = BASEDIR.split("/")
+
+    for i in range(strt, DEPTH + 1):
+        IDIR = "/".join(parts[:i + 1])
+
+        y = sum(1 for folder in SVFOLDERS if folder.startswith(IDIR))
+        if y >= p:
+            p = y
+            CDSTRING = IDIR
+        else:
+            break
+    BASEDIR = CDSTRING
+    return BASEDIR
+
+
+def get_time(sortcomplete, RECENTAPP, start_dt, argone, thetime, f):
+
+    FINTIME = sortcomplete[-1][0]
+    DIFFTIME = FINTIME - start_dt
+    h, rem = divmod(int(DIFFTIME.total_seconds()), 3600)
+    m, s = divmod(rem, 60)
+
+    ENDTM = f"{h:02}:{m:02}:{s:02}"
+    if DIFFTIME.total_seconds() == 0:
+        ENDTM = f"{ENDTM} file(s) created at: {start_dt}"
+
+    FN = RECENTAPP[-1][0]
+    ST = RECENTAPP[0][0]
+    eSRC = FN - ST
+    h, rem = divmod(int(eSRC.total_seconds()), 3600)
+    m, s = divmod(rem, 60)
+    srcE = f"{h:02}:{m:02}:{s:02}"
+
+    f.write('\n\n')
+    print("Specified:", argone, "minutes", file=f) if thetime == 'noarguser' else print("Specified:", argone, "seconds", file=f)
+    print(file=f)
+    print("Batch analysis and stats:", file=f)
+    print(ST.strftime("%H:%M:%S"), "Start", file=f)
+    print(FN.strftime("%H:%M:%S"), "Finish", file=f)
+    print(srcE, "Compile time", file=f)
+
+    return ENDTM
+
+
+# recentchanges
+def copy_files(basedir, sortcomplete, tmpopt, argone, thetime, argtwo, usr, uid, gid, tempdir, autooutput, xzmname, cmode, start_dt, end_dt, range_sec, fmt, lclhome=None, return_early=False, logger=logging):
+    '''
+        argone sys.argv[1]
+        thetime sys.argv[2]
+        argtwo sys.argv[3] '''
 
     if not xzmname:
         xzmname = f"Application{os.getpid()}"
+    appname = xzmname
 
-    with open('/tmp/' + tmpopt_out, 'w') as f1:  # open('/tmp/' + tout_out, 'wb') as f2:
+    tmp = f"/tmp/tmp{os.getpid()}"
+    # work = f"work{os.getpid()}"
+    workdir = "/myfiles"
+    # atmp = f"/tmp/atmp{os.getpid()}"
 
-        for record in tmpopt:
-            if len(record) >= 2:
+    # xdata = "/logs_stats.log"
 
-                date = record[0].strftime(fmt)
-                field = record[1]
-                f1.write(date + " " + field + '\n')
+    # tfile = atmp + xdata
 
-        # \0 delim filenames
-        # f2.write(recentnul)
+    BRAND = datetime.now().strftime("MDY_%m-%d-%y-TIME_%H_%M")  # %y-%m-%d better sorting?
 
-    # for times only
-    with open('/tmp/' + sortcomplete_out, 'w') as f3:
-        for record in recent:
+    SVFILES, SVFOLDERS = [], []
 
-            date = record[0].strftime(fmt)
-            field = record[1]
-            f3.write(date + " " + field + '\n')
+    rlt = None
 
-    if os.path.isfile('/tmp/' + tmpopt_out) and os.path.getsize('/tmp/' + tmpopt_out) > 0:
+    validrlt = False
 
-        script_path = "/usr/local/recent-changes/recentchanges"
-        if lclhome:
-            script_path = os.path.join(lclhome, 'recentchanges')
+    removefile("/tmp/" + appname + ".xzm")
+    pattern = os.path.join("/tmp", "*_xdata")
+    for r in glob.glob(pattern):
+        removefile(r)  # os.remove(r)
+
+    dest_root = tmp + workdir
+    os.makedirs(dest_root, mode=0o755)  # exist_ok=True
+    # os.makedirs(atmp, mode=0o755)
+
+    errs = []
+
+    for entry in tmpopt:
+
+        escf_path = entry[1]
+        unescf_filepath = entry[2]
+
+        rel_path = os.path.relpath(escf_path, basedir)
+
+        dest = os.path.join(dest_root, rel_path)
+
         try:
-            script_dir = os.path.dirname(script_path)
-            auto_output = str(autooutput).lower()
-            proc = subprocess.Popen(
-                [
-                    script_path,
-                    str(argone),
-                    str(thetime),
-                    str(argtwo),
-                    usr,
-                    xzmname,
-                    tempdir,
-                    tmpopt_out,
-                    sortcomplete_out,
-                    str(archivesrh),
-                    cmode,
-                    auto_output
-                ],
-                cwd=script_dir,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
+
+            fld = os.path.dirname(dest)
+
+            os.makedirs(fld, exist_ok=True)
+
+            unescf_dest = unescf_py(dest)
+            shutil.copy2(unescf_filepath, unescf_dest)
+
+            rel_fld = os.path.dirname(rel_path)
+            SVFILES.append((entry[0], os.path.join("/", rel_path)))
+            SVFOLDERS.append(os.path.join("/", rel_fld))
+        except OSError as e:
+            msg = f"Failed to copy {escf_path}"
+            print(msg)
+            errs.append(str(e))
+            errs.append(msg)
+
+    if errs:
+        removefile("/tmp/" + appname + "Transferlog")
+        with open("/tmp/" + appname + "Transferlog", "w") as f:
+            for e in errs:
+                f.write(e + '\n')
+            print(BRAND, file=f)
+        change_perm("/tmp/" + appname + "Transferlog", uid, gid)
+
+    BASEDIR = valid_program(usr, SVFOLDERS)
+    if BASEDIR == "/":
+        print("Fatal error. exitting")
+        shutil.rmtree(tmp)
+        return None, None
+        # raise RuntimeError("Fatal error. exitting")
+    elif BASEDIR:
+
+        RECENTAPP = []  # files after finding root
+        RSYNCEXCL = []  # every other file but our files
+
+        # SYSBASE = os.path.join(basedir, BASEDIR.lstrip('/'))  # currently uses / for any basedir or drive this would need to be used for different format
+        # print(len(SVFILES))
+        for entry in SVFILES:
+            # print(entry[1])
+            # print(BASEDIR)
+            if entry[1].startswith(BASEDIR):
+                RECENTAPP.append(entry)
+            else:
+                RSYNCEXCL.append(entry)
+
+        # Are there files
+        if RECENTAPP:
+
+            rlt = BASEDIR
+            if return_early:
+                shutil.rmtree(tmp)
+                # shutil.rmtree(atmp)
+                return rlt, True
+
+            logger = logging.getLogger("SRC")
+            error_handler = ErrorHandler(logger)
+            # delete empty directories
+            for root, dirs, files in os.walk(dest_root, topdown=False, onerror=error_handler):
+                if root != dest_root and not dirs and not files:
+                    try:
+                        os.rmdir(root)
+                    except Exception as e:
+                        logger.error("Failed to remove empty dir err: %s", e)
+
+            # can create an exclude file for mksquashfs
+            # leave any file that has new line or carriage return in the name by not unescaping them
+            # with open(tfile, "w") as f:
+            #     for p in RSYNCEXCL:
+            #         p = p.lstrip('/')
+            #         p  = p.replace('\\ap22', '"')
+            #         p = p.replace('\\ap5c', '\\')
+            #         f.write(p + '\n')
+
+            pst = os.getcwd()
+            try:
+                os.chdir(dest_root)
+            except OSError:
+                logger.error("Couldnt find dest_root")
+                shutil.rmtree(tmp)
+                return None, None
+
+            srcpath = BASEDIR.lstrip('/')
+
+            args = [
+                "mksquashfs",
+                srcpath,
+                "/tmp/" + appname + ".xzm",
+                "-comp", cmode,
+                "-no-strip"
+            ]
+            # "-ef tfile"
+
+            # try:
+            result = subprocess.run(
+                args,
+                capture_output=True,
                 text=True
             )
+            # check=True
 
-            all_output = []
-            last_line = ""
+            print(result.stdout.strip())
 
-            stdout = proc.stdout
-            if stdout is None:
-                raise RuntimeError("stdout is None")
-
-            try:
-                for line in stdout:
-
-                    print(last_line)
-                    all_output.append(line)
-                    last_line = line.strip()
-                    if "Filename or Selection" in line:
-                        uinpt = input().strip()
-                        if uinpt:
-                            if proc.stdin is not None:
-                                proc.stdin.write(uinpt + '\n')
-                                proc.stdin.flush()
-
-            except KeyboardInterrupt:
-                proc.terminate()
-
-            proc.wait()
-            return_code = proc.returncode
-
-            output = ''.join(all_output)
-
-            if return_code != 0:
-                print("ERROR:", output)
-                return
-
-            if "Your module has been created." in output:
-                result = "xzm"
+            if result.returncode == 0:
+                validrlt = True
             else:
-                result = last_line
+                print(f"mksquashfs return_code {result.returncode}")
+                print(result.stderr.strip())
 
-            if "nofiles" not in last_line:
-                print(last_line)
+            # except subprocess.CalledProcessError:
+            #    pass
 
-            return result
-        except Exception as e:
-            msg = f"Error copying files for recentchanges script {script_path} error: {e} {type(e).__name__}"
-            print(msg)
-            logging.error(msg, exc_info=True)
+            os.chdir(pst)
+
+            arrfiles = []
+            with open(f"/tmp/{appname}_xdata", "w") as f:
+                for item in RECENTAPP:
+                    arrfiles.append(os.path.basename(item[1]))  # or strip extns arrfiles.append(name_of(f))
+                    f.write(item[1] + '\n')
+                print(BRAND, file=f)
+
+                # possible sort RECENTAPP ?
+
+                endtm = get_time(sortcomplete, RECENTAPP, start_dt, argone, thetime, f)
+
+                f.write('\n\n')
+
+                r = count_nondirs(os.path.join(basedir, BASEDIR.lstrip('/')))  # system
+                y = len(RECENTAPP)  # copied
+
+                print("Root:", BASEDIR, file=f)
+                print("File count:", y, file=f)
+                print("System count", r, file=f)
+                f.write('\n\n')
+
+                if r > y:
+                    print("Status: Possibly missed base directory. Confirm files or package from root folder", file=f)
+
+                if RSYNCEXCL:
+                    print(file=f)
+                    print("Items filterout from filtered files.", file=f)
+                    print(file=f)
+                    for item in RSYNCEXCL:
+                        tss = item[0].strftime(fmt)
+                        fp = item[1]
+                        f.write(f'{tss} {fp}\n')
+                else:
+                    print("No items filtered out from filter.", file=f)
+
+            # output to terminal selection and Display filenames from RECENTAPP
+
+            if not autooutput:
+                x = len(arrfiles)
+                y = 0
+                for i in arrfiles:
+                    p = y + 1
+                    print(f"{p:2d} {i:<40}\t\t", end="")
+                    y += 1
+                    if y % 2 == 0:
+                        print()
+                    elif y == x:
+                        print()
+                    elif y > 70:
+                        break
+
+                print("Root folder", os.path.basename(BASEDIR.rstrip('/')))
+                print("Filename or Selection")
+                usrslc = input().strip()
+                filename = appname
+                if usrslc:
+                    try:
+                        usrslc = int(usrslc)
+                        print("selected", usrslc)
+                        if x >= usrslc and usrslc > 0:
+                            filename = arrfiles[usrslc - 1]
+                        else:
+                            print()
+                            print("Using default filename.")
+                            filename = appname
+                    except ValueError:
+                        filename = usrslc  # User
+                else:
+                    filename = appname  # Default
+            else:
+                filename = appname
+
+            fn = re.sub(r'(.*)\.[^./]{3,4}$', r'\1', filename).replace(' ', '_')  # fn=$(sed -E 's/(.*)\.[^./]{3,4}$/\1/' <<< "$fn")
+            if fn != appname:
+                try:
+                    shutil.move("/tmp/" + appname + ".xzm", "/tmp/" + fn + ".xzm")
+                    shutil.move("/tmp/" + appname + "_xdata", "/tmp/" + fn + "_xdata")
+                    if os.path.isfile("/tmp/" + appname + "Transferlog"):
+                        shutil.move("/tmp/" + appname + "Transferlog", "/tmp/" + fn + "Transferlog")
+                except Exception as e:
+                    print(f'copy_out func Failed to move {"/tmp/" + appname + "_xdata"} to {"/tmp/" + fn + "_xdata"}: {e}')
+            change_perm("/tmp/" + fn + ".xzm", uid, gid)
+            change_perm("/tmp/" + fn + "_xdata", uid, gid)
+        else:
+            print(f"Root folder: {BASEDIR} was found but file list was empty failed to find root folder")
+    else:
+        print("Could not find a root folder")
+
+    # Cleanup
+    shutil.rmtree(tmp)
+    # shutil.rmtree(atmp)
+
+    return rlt, endtm, validrlt
 
 
 # size and owner. smallest size first and alphabetically by owner
